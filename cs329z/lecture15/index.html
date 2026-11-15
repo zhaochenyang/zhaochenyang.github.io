@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS 329Z 第十五讲：LLM-as-Judge 与评估基础设施（LLM-as-Judge &amp; Evaluation Infrastructure）中文讲解教程</title>
+<style>
+  :root{
+    --cardinal:#8C1515;
+    --ink:#1f2328;
+    --muted:#57606a;
+    --line:#d0d7de;
+    --bg:#ffffff;
+    --bg-soft:#f6f8fa;
+    --accent-bg:#fdf3f3;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    font-size:16px;line-height:1.8;
+  }
+  code,pre,.mono{font-family:"SF Mono",Consolas,Menlo,monospace;font-size:.9em;}
+  header.masthead{
+    background:var(--cardinal);color:#fff;padding:40px 20px 32px;text-align:center;
+  }
+  header.masthead .course{font-size:15px;letter-spacing:2px;opacity:.9;margin-bottom:10px;}
+  header.masthead h1{margin:0 0 8px;font-size:30px;}
+  header.masthead .sub{font-size:17px;opacity:.95;}
+  header.masthead .meta{margin-top:14px;font-size:13.5px;opacity:.85;}
+  nav.toc{
+    position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);
+    display:flex;flex-wrap:wrap;gap:2px;justify-content:center;padding:10px 12px;
+  }
+  nav.toc a{
+    color:var(--ink);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:6px;
+  }
+  nav.toc a:hover{background:var(--accent-bg);color:var(--cardinal);}
+  main{max-width:900px;margin:0 auto;padding:32px 20px 80px;}
+  section.chapter{margin-top:56px;}
+  h2.chapter-title{
+    font-size:24px;color:var(--cardinal);border-left:6px solid var(--cardinal);
+    padding-left:14px;margin:0 0 8px;
+  }
+  .chapter-sub{color:var(--muted);font-size:14.5px;margin:0 0 20px 20px;}
+  article.slide{
+    border:1px solid var(--line);border-radius:10px;padding:22px 24px;margin:26px 0;
+    background:#fff;box-shadow:0 1px 3px rgba(27,31,36,.04);
+  }
+  article.slide h3{
+    margin:0 0 14px;font-size:17.5px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  }
+  article.slide h3 .no{
+    background:var(--cardinal);color:#fff;border-radius:6px;padding:1px 9px;font-size:13px;flex:none;
+  }
+  figure{margin:0 0 16px;}
+  figure img{
+    width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;background:#fff;
+  }
+  figcaption{font-size:12.5px;color:var(--muted);margin-top:6px;text-align:center;}
+  .note{
+    background:var(--bg-soft);border-left:4px solid var(--cardinal);
+    padding:10px 16px;border-radius:0 8px 8px 0;font-size:14.5px;margin:14px 0 0;
+  }
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0;}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;}
+  th{background:var(--bg-soft);}
+  ul,ol{padding-left:22px;}
+  li{margin:4px 0;}
+  a{color:var(--cardinal);}
+  .term{font-weight:600;}
+  .en{color:var(--muted);font-size:.92em;}
+  pre{background:#1f2328;color:#f0f6fa;padding:14px 16px;border-radius:8px;overflow-x:auto;line-height:1.6;}
+  footer{
+    max-width:900px;margin:0 auto;padding:24px 20px 60px;color:var(--muted);
+    font-size:13.5px;border-top:1px solid var(--line);
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="course">STANFORD · CS 329Z: ENGINEERING AI AGENTS</div>
+  <h1>第十五讲：LLM-as-Judge 与评估基础设施</h1>
+  <div class="sub">LLM-as-Judge &amp; Evaluation Infrastructure</div>
+  <div class="meta">讲者：Diyi Yang &amp; Michael Ryan &amp; John Yang（Stanford）　|　中文讲解教程（忠于原讲义，共 88 张幻灯片）</div>
+  <div class="meta">课程源头：<a href="https://cs329z.stanford.edu/" style="color:#fff;">CS329Z 课程官网（cs329z.stanford.edu）</a>　|
+  专栏首页：<a href="../" style="color:#fff;">CS329Z 中文教程专栏</a>　|
+  原始讲义：<a href="../lecture15.pdf" style="color:#fff;">lecture15.pdf（PDF）</a></div>
+</header>
+
+<nav class="toc">
+  <a href="#motivation">Motivation</a>
+  <a href="#graders">Grader Types</a>
+  <a href="#judge">LM-as-a-Judge 总览</a>
+  <a href="#phase1">Phase 1 · NLP Metrics</a>
+  <a href="#phase2">Phase 2 · Human Preferences</a>
+  <a href="#phase3">Phase 3 · Human Actions</a>
+  <a href="#biases">Biases + Validating Judgment</a>
+  <a href="#nondet">Handling Nondeterminism</a>
+  <a href="#refs">参考阅读</a>
+</nav>
+
+<main>
+
+<p>本教程是 Stanford 课程 <strong>CS 329Z: Engineering AI Agents</strong> 第十五讲
+<strong>《LLM-as-Judge &amp; Evaluation Infrastructure（LLM-as-Judge 与评估基础设施）》</strong>的中文讲解。
+讲者为 <strong>Diyi Yang</strong>、<strong>Michael Ryan</strong> 与 <strong>John Yang</strong>（Stanford）。
+上一讲（评估基础与基准设计）讲了基准的顶层概念与最佳实践；本讲zoom in 到<strong>验证（verification）</strong>的细枝末节：
+有哪些通用的判分（grader）方式、它们各自的机制、以及如何保证判决<strong>可靠（reliable）且客观（objective）</strong>。
+全讲配套阅读为 Anthropic《Demystifying Evals for AI Agents》（2026）、Zheng et al. 的 MT-Bench/Chatbot Arena 论文
+（NeurIPS 2023）与 Ryan et al. 的 AutoMetrics（ICLR 2026）。</p>
+
+<section class="chapter" id="motivation">
+<h2 class="chapter-title">Motivation 动机</h2>
+<p class="chapter-sub">Slide 1–11 · 从基准三组件到本讲四个关键问题</p>
+<article class="slide" id="slide-01">
+  <h3><span class="no">Slide 1</span>封面：LLM-as-Judge &amp; Evaluation Infrastructure</h3>
+  <figure>
+    <img src="slides/slide-01.png" alt="第十五讲封面：LLM-as-Judge & Evaluation Infrastructure" loading="lazy">
+    <figcaption>第十五讲封面。标题「LLM-as-Judge &amp; Evaluation Infrastructure」，讲者 Diyi Yang、Michael Ryan、John Yang，页脚为课程名 CS329Z: Engineering AI Agents。</figcaption>
+  </figure>
+  <p>第十五讲开课。上一讲建立了基准的宏观框架（任务表述、环境、协议、指标、好基准的性质），本讲则深入评测流程中最核心也最微妙的一环：<strong>谁来判卷</strong>。当任务无法用单元测试自动判定时，我们能不能让另一个大语言模型充当裁判（LLM-as-a-Judge）？这本讲的核心问题，配套阅读为 Anthropic 的《Demystifying Evals for AI Agents》、Zheng et al. 的 MT-Bench 论文与 Ryan et al. 的 AutoMetrics。</p>
+</article>
+<article class="slide" id="slide-02">
+  <h3><span class="no">Slide 2</span>路线图（Roadmap）</h3>
+  <figure>
+    <img src="slides/slide-02.png" alt="本讲路线图：五段议程与 tl;dr" loading="lazy">
+    <figcaption>本讲议程：Motivation [7 min] / Grader Types [13 min] / LM-as-a-Judge [35 min] / Biases + Validate Judgment [20 min] / Handle Nondeterminism [5 min]；tl;dr 框：上一讲讨论了智能体基准的高层概念与最佳实践，本讲聚焦验证（verification）的细枝末节——通用方法、其机制，以及如何确保可靠性 + 客观性。</figcaption>
+  </figure>
+  <p>本讲五段议程：<strong>① Motivation</strong>（7 分钟）——为什么要专门研究「判卷」；<strong>② Grader Types</strong>（13 分钟）——代码、人类、LM 裁判三类评分器的对比；<strong>③ LM-as-a-Judge</strong>（35 分钟，全讲最重）——沿三个阶段（NLP 指标 → 人类偏好 → 人类行为）梳理 LM 裁判的来龙去脉；<strong>④ Biases + Validate Judgment</strong>（20 分钟）——位置偏差、长度偏差与校准方法；<strong>⑤ Handle Nondeterminism</strong>（5 分钟）——pass@k 与 pass^k 等多次运行指标的报告方式。一句话总结（tl;dr）：上一讲讲基准的高层概念，本讲zoom in 到验证的细枝末节——通用方法、机制，以及如何确保可靠与客观。</p>
+</article>
+<article class="slide" id="slide-03">
+  <h3><span class="no">Slide 3</span>章节页：动机（Motivation）</h3>
+  <figure>
+    <img src="slides/slide-03.png" alt="章节过渡页：Motivation" loading="lazy">
+    <figcaption>章节过渡页，仅标题「Motivation」，左下角为斯坦福校标与课程页脚。</figcaption>
+  </figure>
+  <p>进入第一节：动机。这一节快速回顾上一讲的基准三组件，指出 Verification（验证）环节为什么值得单独一章来讲。</p>
+</article>
+<article class="slide" id="slide-04">
+  <h3><span class="no">Slide 4</span>回顾：基准任务表述的 3 个组件</h3>
+  <figure>
+    <img src="slides/slide-04.png" alt="基准任务表述三组件流程图" loading="lazy">
+    <figcaption>任务表述（task formulation）三组件流程图：Problem Statement（问题描述卡片示例——用户运行 ffmpeg 命令把 input.mp4 转出 1280x720 的 output.mp4，期望输出视频不会大到离谱（1920x1080），让 agent 去 parse_args.py 里检查）→ Agent（读入问题，经 ReAct 循环）→ Environment（Terminal / Browser / Simulator / Real World 四种环境，agent 发出动作、接收观察）→ Submission → Verification（Unit/E2E Tests、Rubrics、Preference 三种验证方式）→ Pass / Fail。「Describe what must done…」「The agent reads it」「And works on it（Issues actions, Receives observations）」「Then the agent's work is graded」。</figcaption>
+  </figure>
+  <p>回忆上一讲的结论：一个基准的<strong>任务表述（task formulation）</strong>由三个组件构成。<strong>Problem Statement</strong>——描述要做什么（slide 里的例子是一段 ffmpeg 转码需求，还提示 agent 可以去 <code>parse_args.py</code> 里检查）；<strong>Environment</strong>——agent 在其中多轮交互的载体，可以是 Terminal、Browser、Simulator 或真实世界；<strong>Verification</strong>——agent 提交（submission）成果之后，用单元测试/端到端测试、评分细则（rubrics）或偏好比较来给出 Pass/Fail。整条链路是：描述任务 → agent 读取 → agent 在环境中工作 → 提交 → 判卷。</p>
+</article>
+<article class="slide" id="slide-05">
+  <h3><span class="no">Slide 5</span>聚焦：Verification（验证）环节</h3>
+  <figure>
+    <img src="slides/slide-05.png" alt="同一流程图，Verification 组件被绿框高亮" loading="lazy">
+    <figcaption>与上一页相同的三组件流程图，但 Verification 部分用绿色边框高亮——Unit/E2E Tests、Rubrics、Preference 三种验证方式与 Pass/Fail 判定。</figcaption>
+  </figure>
+  <p>同一张图，这次高亮的是最右边的 <strong>Verification</strong>。本讲全部内容都发生在这个绿色框里：agent 的工作已经完成、提交了，<strong>怎么给它打分</strong>？三种验证方式——Unit/E2E Tests（测试）、Rubrics（评分细则）、Preference（偏好比较）——恰好对应后面要讲的三类 grader（代码、rubric 式 LM 裁判、成对偏好裁判）。验证看似只是流程末端的一小步，但它决定了整个基准给出的数字是否可信。</p>
+</article>
+<article class="slide" id="slide-06">
+  <h3><span class="no">Slide 6</span>最流行的验证技术：单元测试</h3>
+  <figure>
+    <img src="slides/slide-06.png" alt="三类任务的单元测试式验证示例" loading="lazy">
+    <figcaption>三个任务示例：Find a Fact（BrowseComp）——黑底代码块「answer == gold」，下方绿框「Check w/ code」；Fix a Bug（SWE-bench）——「pytest all pass」，同样 Check w/ code；Place an Order（Tau-bench）——「order in orders.db?」，Check w/ code。底部问句框：But is checking with code all we need?</figcaption>
+  </figure>
+  <p>验证技术有很多种，最流行的一种是把期望行为编码成确定性的检查——<strong>单元测试（unit tests）</strong>。三个例子：<strong>Find a Fact</strong>（BrowseComp 基准）：模型答案直接和标准答案比对（<code>answer == gold</code>）；<strong>Fix a Bug</strong>（SWE-bench 基准）：跑测试套件，<code>pytest all pass</code> 即通过；<strong>Place an Order</strong>（Tau-bench 基准）：检查数据库里是否真的写入了订单（<code>order in orders.db?</code>）。三者都可以「用代码检查（Check w/ code）」。但幻灯片底部抛出了本讲的关键一问：<strong>用代码检查就够了吗？</strong></p>
+</article>
+<article class="slide" id="slide-07">
+  <h3><span class="no">Slide 7</span>很多任务没有确定性的唯一解</h3>
+  <figure>
+    <img src="slides/slide-07.png" alt="从确定性代码到抽象判断的光谱：五类任务" loading="lazy">
+    <figcaption>一条从左（绿色「Deterministic, Code」）到右（紫色「Abstract, Judgment」）的光谱箭头，下挂五个任务卡片：Find a Fact（BrowseComp）、Fix a Bug（SWE-bench）为绿色；Write a Paper、Better Code Readability 为黄色；Make a great TV Show 为紫色。下方「Unit tests might not cover…」四点：2+ valid answers, beyond reference；Process, beyond the outcome；Quality, beyond correctness；Partial credit, beyond pass/fail。</figcaption>
+  </figure>
+  <p>因为<strong>很多智能体任务并没有确定性的、唯一的解</strong>。幻灯片把任务摆上一条光谱：左端是「确定性、可用代码判」的找事实、修 bug；中间是写论文、提升代码可读性这类部分可判的任务；右端是「做出一档好电视节目」这种纯靠判断的任务。单元测试可能覆盖不了四种情况：<strong>多个有效答案</strong>（超出参考答案之外）；<strong>过程</strong>（超出结果之外）；<strong>质量</strong>（超出正确性之外）；<strong>部分得分</strong>（超出 pass/fail 二元判定之外）。这四类「beyond」正是后面引入人类评分与 LM 裁判的理由。</p>
+</article>
+<article class="slide" id="slide-08">
+  <h3><span class="no">Slide 8</span>错判的代价：混淆矩阵视角</h3>
+  <figure>
+    <img src="slides/slide-08.png" alt="判卷器 2x2 混淆矩阵：TP/FN/FP/TN 与真实案例" loading="lazy">
+    <figcaption>2×2 矩阵，行「In reality, solution is」Correct/Incorrect，列「According to grader」Correct/Incorrect：True Positive（绿）、True Negative（绿）；False Negative 红框——在 τ²-bench 上，Claude Opus 4.5 找到了判卷器没有考虑到的更好解法 [A\ Blog]；False Positive 红框——在 SWE-bench 上，一些补丁通过了 F2P 测试，却在未登记的 P2P 测试上失败 [Wang 2025]。</figcaption>
+  </figure>
+  <p>判卷器校准不准，会人为压低或抬高基准分数。用混淆矩阵看四种情况：真实正确且判对（<strong>True Positive</strong>）、真实错误且判错（<strong>True Negative</strong>）自然没问题；危险的是两个红格——<strong>False Negative</strong>（把对的判成错的）：τ²-bench 上 Claude Opus 4.5 找到了一种判卷器没考虑到的更好解法而被误判（出处标注为 A\ Blog，即 Anthropic 博客）；<strong>False Positive</strong>（把错的判成对的）：SWE-bench 上一些补丁通过了「Fail-to-Pass」测试，却在<strong>未登记</strong>的「Pass-to-Pass」测试上翻车（Wang 2025）。两个案例说明：判卷器本身的覆盖面与正确性，是基准分数的第一道误差来源。</p>
+</article>
+<article class="slide" id="slide-09">
+  <h3><span class="no">Slide 9</span>智能体是非确定性的：多次运行怎么报？</h3>
+  <figure>
+    <img src="slides/slide-09.png" alt="5 次运行结果 ❌✅❌❌✅ 的三种报告口径" loading="lazy">
+    <figcaption>文字：智能体是非确定性的——同一任务多次尝试，有的失败有的成功，如何处理这种方差？分隔线下：假设你对一个任务跑 5 次 rollout/trial，得到 ❌✅❌❌✅；怎么报告这个结果？三种口径：Average (40%)——传达每次尝试的期望成功率；At least once (Yes)——说明 agent 是否<b>至少有能力</b>解出该任务（斜体 at all）；Solved every time (No)——说明你是否能指望这个 agent。</figcaption>
+  </figure>
+  <p>第二重复杂性：<strong>智能体是非确定性的（non-deterministic）</strong>。同一任务跑 5 次可能得到「错、对、错、错、对」的结果，怎么报告？slide 给出三种口径：<strong>Average（40%）</strong>——传达「每次尝试的期望成功率」；<strong>At least once（是）</strong>——传达「这个 agent 到底能不能解出这个任务」；<strong>Solved every time（否）</strong>——传达「你能不能指望它」。同一个 2/5 的结果，三种说法给出的信息完全不同，这个问题会在最后一节（Handling Nondeterminism）正式展开。</p>
+</article>
+<article class="slide" id="slide-10">
+  <h3><span class="no">Slide 10</span>三种口径各自「隐藏」了什么</h3>
+  <figure>
+    <img src="slides/slide-10.png" alt="三种报告口径各自的隐藏信息" loading="lazy">
+    <figcaption>同样 5 次运行 ❌✅❌❌✅ 与三种口径，每条后面追加「⇒ Hides（隐藏了）」：Average (40%)——隐藏了「那么每次尝试是抛硬币吗？还是任务总是全过/全挂？」；At least once (Yes)——隐藏了「运气 + 重试的成本。如果你把重试次数 k 无限放大呢？」（k 为绿色）；Solved every time (No)——隐藏了「差一点点的失败和潜在的基础设施故障。k 增大它会趋向 0%」。</figcaption>
+  </figure>
+  <p>上一页三种口径的展开版，重点在每条口径<strong>隐藏（Hides）</strong>了什么：<strong>Average</strong> 隐藏了方差结构——你不知道每次尝试是不是像抛硬币，也不知道是不是某些任务永远全过、另一些永远全挂；<strong>At least once</strong> 隐藏了运气成分和重试的成本——如果把重试次数 k 任意放大，「至少成功一次」可以无限接近 100%；<strong>Solved every time</strong> 隐藏了「差一点就成功」的案例和潜在的基础设施故障，而且随着 k 增大它会趋向 0%。结论先行：没有一种口径全面正确，报告时必须说清楚自己用的是哪种。</p>
+</article>
+<article class="slide" id="slide-11">
+  <h3><span class="no">Slide 11</span>本讲四个关键问题</h3>
+  <figure>
+    <img src="slides/slide-11.png" alt="本讲围绕可靠公平验证器的四个关键问题" loading="lazy">
+    <figcaption>文字：今天讲座的每一节都围绕「如何为基准/任务搭建可靠、公平的验证器」的几个关键问题展开：Grader Types——存在哪些判卷器？各自何时使用？LM-as-a-Judge——什么时候需要 LM 裁判？怎么搭建？Biases + Validating Judgment——如何确保判决可信？Handling Non-determinism——多次运行存在方差，如何处理？</figcaption>
+  </figure>
+  <p>动机收束为四个问题，正好对应本讲剩下四节：<strong>Grader Types</strong>——判卷器有哪些种类、各自什么时候用；<strong>LM-as-a-Judge</strong>——什么时候需要 LM 裁判、怎么搭建；<strong>Biases + Validating Judgment</strong>——如何保证判决可信；<strong>Handling Non-determinism</strong>——多次运行的方差怎么处理。带着这四个问题进入正文。</p>
+</article>
+</section>
+
+<section class="chapter" id="graders">
+<h2 class="chapter-title">Grader Types 判卷器的三种类型</h2>
+<p class="chapter-sub">Slide 12–23 · 代码 / 人类 / LM 裁判的优劣与组合</p>
+<article class="slide" id="slide-12">
+  <h3><span class="no">Slide 12</span>章节页：判卷器类型（Grader Types）</h3>
+  <figure>
+    <img src="slides/slide-12.png" alt="章节过渡页：Grader Types" loading="lazy">
+    <figcaption>章节过渡页，仅标题「Grader Types」。</figcaption>
+  </figure>
+  <p>进入第二节：判卷器类型。这一节建立三类判卷器（代码、人类、LM 裁判）的对比框架，然后逐一分析各自的机制与短板。</p>
+</article>
+<article class="slide" id="slide-13">
+  <h3><span class="no">Slide 13</span>三类判卷器对比总表</h3>
+  <figure>
+    <img src="slides/slide-13.png" alt="Code/Human/LM Judge 六维对比表" loading="lazy">
+    <figcaption>六列对比表（Cost / Speed / Reliable / Flexibility / Scale / Nuance）：Code——Cheap（绿）、Fast（绿）、Yes（绿）、Low（红）、High（绿）、Low（红）；Human——Expensive（红）、Slow（红）、Partly（黄）、High（绿）、Low（红）、High（绿）；LM Judge——Moderate（黄）、Fast（绿）、Partly（黄）、High（绿）、High（绿）、High（绿）。下方文字：每种判卷器都能看两样东西——两个蓝色框：Final Environment State（最终环境状态）与 Trajectory（轨迹）。</figcaption>
+  </figure>
+  <p>核心总表。按六个维度对比三类判卷器：<strong>Code</strong>——便宜、快、可靠，但灵活性低、捕捉细微差别（nuance）的能力低，好处是 scale（规模）高；<strong>Human</strong>——贵、慢、可靠性只有部分（人与人会不一致），规模低，但灵活性和 nuance 都是高；<strong>LM Judge</strong>——成本中等、快、可靠性部分，而灵活性、规模、nuance 三高——这正是它成为折中明星的原因。另外强调：无论哪种判卷器，都可以看两样东西——<strong>最终环境状态（Final Environment State）</strong>（比如数据库里有没有订单）与<strong>轨迹（Trajectory）</strong>（agent 一路上做了什么）。这两类对象贯穿后面所有论文。</p>
+</article>
+<article class="slide" id="slide-14">
+  <h3><span class="no">Slide 14</span>代码判卷器：常见检查与伪代码</h3>
+  <figure>
+    <img src="slides/slide-14.png" alt="Code Based Graders：五种常见检查与 grade 函数示例" loading="lazy">
+    <figcaption>左「Common Checks」五点：String / regex match；Unit tests (F2P, P2P)；Environment state checks；Static analysis；Tool-call checks (was X called?)。右侧黑底代码：<code>def grade(env, transcript):</code> <code># outcome: did the fix work?</code> <code>ok = run('pytest tests/') == 0</code> <code># outcome: is the order there?</code> <code>ok &amp;= env.db.has_order('u42')</code> <code># transcript: identity checked?</code> <code>ok &amp;= 'verify_id' in transcript.tools</code> <code>return ok</code>。</figcaption>
+  </figure>
+  <p><strong>代码判卷器（Code Based Graders）</strong>：把确定性检查写成可运行脚本，作用在环境（env）或对话记录（transcript）上。五种常见检查：字符串/正则匹配；单元测试（F2P「Fail-to-Pass」、P2P「Pass-to-Pass」两类）；环境状态检查；静态分析；工具调用检查（X 被调用过吗？）。右侧伪代码把三类检查串在一个 <code>grade(env, transcript)</code> 函数里：先跑 pytest 确认修好了 bug（结果检查），再查数据库里有没有用户 u42 的订单（环境状态检查），最后看 transcript 里 agent 是否调用过 <code>verify_id</code> 工具（过程/轨迹检查），全部通过才返回 True。注意这个例子同时用到了「结果」与「轨迹」两种对象。</p>
+</article>
+<article class="slide" id="slide-15">
+  <h3><span class="no">Slide 15</span>代码判卷器：检查代码库 vs 检查环境</h3>
+  <figure>
+    <img src="slides/slide-15.png" alt="四个基准的单元测试对象光谱：SWE-bench 到 OSWorld" loading="lazy">
+    <figcaption>光谱箭头：左端蓝色「Checks Codebase」、右端橙色「Checks Environment」。四个卡片：SWE-bench——检查仓库自己的 F2P + P2P 测试（蓝框）；Terminal-Bench——检查在容器里运行的任务专属测试（蓝框）；τ-bench——检查最终数据库状态 vs 期望状态（橙框）；OSWorld——检查逐任务脚本检视文件、配置、应用状态（橙框）。</figcaption>
+  </figure>
+  <p>不同任务的单元测试检查 rollout 的不同部分，幻灯片把四个知名基准摆上「检查代码库 ↔ 检查环境」的光谱：<strong>SWE-bench</strong> 最靠左——检查的是仓库自带的 F2P + P2P 测试；<strong>Terminal-Bench</strong>——在容器里运行任务专属测试；<strong>τ-bench</strong> 靠右——检查最终数据库状态是否符合期望；<strong>OSWorld</strong> 最靠右——用逐任务脚本去检视文件、配置和应用状态。设计基准时，第一件事就是想清楚你的测试到底锚定在哪一层。</p>
+</article>
+<article class="slide" id="slide-16">
+  <h3><span class="no">Slide 16</span>代码判卷器的三大局限</h3>
+  <figure>
+    <img src="slides/slide-16.png" alt="代码判卷器三个红框：Prescriptive / Static / Reductive" loading="lazy">
+    <figcaption>三个红框：Prescriptive——如果检查了某个函数或类，解法就<i>必须</i>含有那个函数或类；Static——测试不会随时间演化，一旦写好就「刻进石头」；Reductive——测试没覆盖到的一切都会被隐式登记为「通过」。顶部文字：但面向代码的判卷并不完美！它们精确地捕捉它们捕捉的东西，仅此而已。</figcaption>
+  </figure>
+  <p>代码判卷并不完美——「它们精确捕捉它们捕捉的东西，仅此而已」。三个红框：<strong>Prescriptive（规定过死）</strong>——测试一旦检查了某个函数或类，解法就<i>必须</i>包含它，哪怕有更好的实现方式；<strong>Static（静态）</strong>——测试不会随时间演化，写完就「刻进石头」，环境变了测试不会跟着变；<strong>Reductive（化约）</strong>——测试没覆盖的一切都被隐式判为 pass，等于把「没测到」当成「没问题」。这三条正好呼应 Slide 7 的四种「beyond」与 Slide 8 的 False Positive 案例（未登记的 P2P 测试）。</p>
+</article>
+<article class="slide" id="slide-17">
+  <h3><span class="no">Slide 17</span>人类判卷器：四种常见组织形式</h3>
+  <figure>
+    <img src="slides/slide-17.png" alt="Human Graders：四种组织形式与 A/B 偏好界面示意" loading="lazy">
+    <figcaption>左「Common Setups」四点：Expert review（领域专家）；Crowd votes（大量非专家）；Pairwise preference: A vs. B；Live use: 真实用户与 agent 一起工作，然后评分。右侧示意卡「Which response is better?」——Response A 与 Response B 两栏，底部三个按钮：A is better / Tie / B is better。</figcaption>
+  </figure>
+  <p><strong>人类判卷器（Human Graders）</strong>：由人直接评判工作，对更开放式的任务有效。四种常见组织形式：<strong>专家评审</strong>（domain specialists，领域专家逐份审）；<strong>众包投票</strong>（大量非专家快速投票）；<strong>成对偏好</strong>（pairwise preference，A 和 B 摆在一起选更好的那个，右侧的「Which response is better?」界面就是典型形态）；<strong>真实使用</strong>（live use，真实用户与 agent 协作后打分）。成对比较是后面 LM 裁判直接抄走的范式——把「哪个更好」这个问题原样交给模型。</p>
+</article>
+<article class="slide" id="slide-18">
+  <h3><span class="no">Slide 18</span>人类判卷器：不同评测找不同人群</h3>
+  <figure>
+    <img src="slides/slide-18.png" alt="Chatbot Arena / GDPval / Co-Gym 三个案例卡" loading="lazy">
+    <figcaption>三个黄色卡片：Chatbot Arena——Who: anonymous crowd（匿名群众）；How: 在两个匿名模型的回复之间投票；Score: 票数聚合为 Elo ratings。GDPval——Who: 覆盖 44 种职业的职业专家；How: 模型交付物与人类专家交付物的盲评比较；Score: 对专家的胜率（win rate vs. experts）。Co-Gym (Real)——Who: 带着自己任务的真实用户；How: 在共享工作区中与 agent 协作，然后评分；Score: outcome + collaboration process（结果 + 协作过程）。</figcaption>
+  </figure>
+  <p>不同的评测按主题咨询不同的人群，三个案例各标 Who / How / Score：<strong>Chatbot Arena</strong>——匿名群众在两个匿名模型间投票，票数聚合成 Elo 等级分；<strong>GDPval</strong>——横跨 44 种职业的职业专家，对模型交付物与人类专家交付物做盲评，得分是「对专家的胜率」；<strong>Co-Gym (Real)</strong>——真实用户带着自己的任务来，在共享工作区与 agent 协作后评分，得分同时看结果与协作过程。注意三个案例在「谁来评、怎么评、怎么算分」上的系统性差异——设计人类评测时这三问都要想清楚。</p>
+</article>
+<article class="slide" id="slide-19">
+  <h3><span class="no">Slide 19</span>人类判卷器的三大痛点</h3>
+  <figure>
+    <img src="slides/slide-19.png" alt="人类判卷三个红框：Expensive / Disagreement / Hard to Rerun" loading="lazy">
+    <figcaption>顶部文字：人类投票是黄金标准（对现实的高保真），但收集起来很花时间。三个红框：Expensive——每个新模型都需要新一轮评分员；每次评测要数天或数周；Disagreement——两个评分员可能得出不同判决；要报告标注者间一致性（inter-annotator agreement）；Hard to Rerun——评分员群体和情境会变；结果无法精确复现；会话无法重放。</figcaption>
+  </figure>
+  <p>人类投票是黄金标准（对现实的高保真），但收集太慢，三个痛点：<strong>Expensive</strong>——每出一个新模型就要重新雇一轮评分员，一轮评测以天或周计；<strong>Disagreement</strong>——两个评分员可能给出不同判决，必须报告标注者间一致性（inter-annotator agreement）；<strong>Hard to Rerun</strong>——评分员群体与情境都会变，结果无法精确复现，交互会话更是没法重放。这三条正好对应代码判卷器最强的地方（便宜、可复现）——于是自然的想法是：能不能让 LM 站在中间？</p>
+</article>
+<article class="slide" id="slide-20">
+  <h3><span class="no">Slide 20</span>LM-as-a-Judge 判卷器：四种常见检查</h3>
+  <figure>
+    <img src="slides/slide-20.png" alt="LM-as-a-Judge Graders：四种检查与 judge prompt 示例" loading="lazy">
+    <figcaption>顶部文字：用一个 LM 充当人类判卷员的替身！给 LM 一个评分细则（rubric）作为 prompt。左「Common Checks」四点：Reference-based: 它与标准答案匹配吗？Rubric scoring: 打 1–10 分；Pairwise: 哪个更好？Assertions: 关于输出的这个论断为真吗？右侧紫色示例卡：Judge prompt——「给定 [question]、agent 的 [response] 和 [correct answer]，只判断最终答案是否匹配」；Judge output——<code>extracted_answer: …</code> <code>reasoning: …</code> <code>correct: yes</code>。</figcaption>
+  </figure>
+  <p><strong>LM-as-a-Judge 判卷器</strong>：用 LM 充当人类判卷员的替身，把评分细则（rubric）写进 prompt。四种常见检查：<strong>Reference-based</strong>——和标准答案对得上吗；<strong>Rubric scoring</strong>——按细则打 1–10 分；<strong>Pairwise</strong>——两个回答哪个更好；<strong>Assertions</strong>——「输出满足某条论断」是否为真。右侧示例展示了最小可行的 judge 设计：prompt 说「给定问题、回答、正确答案，<strong>只判断</strong>最终答案是否匹配」，输出是结构化的 <code>extracted_answer / reasoning / correct: yes</code>——先抽取答案再判断，这一步就是为了避免格式差异干扰判断。</p>
+</article>
+<article class="slide" id="slide-21">
+  <h3><span class="no">Slide 21</span>LM 裁判的判断光谱：三个基准案例</h3>
+  <figure>
+    <img src="slides/slide-21.png" alt="从具体匹配到开放式偏好的判断光谱：BrowseComp/HLE、MT-bench、AlpacaEval" loading="lazy">
+    <figcaption>光谱箭头：左「Specific: Does it match?」、右「Open-ended Preferences」。三个紫色卡片：BrowseComp / HLE——Judge sees: Response + gold answer；Decides: 最终答案是否等价？MT-bench——Judge sees: Multi-turn conversation；Decides: 打 1–10 分，或二选一挑更好。AlpacaEval——Judge sees: 模型回复 vs. 参考回复；Decides: 哪个更好（length-controlled win rate，长度受控胜率）。</figcaption>
+  </figure>
+  <p>不同基准要求模型做的判断量差别很大，光谱从「具体：是否匹配」到「开放式偏好」：<strong>BrowseComp / HLE</strong> 最靠左——裁判看到回答 + 标准答案，只判断最终答案是否等价（几乎不需要主观判断）；<strong>MT-bench</strong> 居中——裁判看多轮对话，打 1–10 分或在两个回答中挑更好的；<strong>AlpacaEval</strong> 最靠右——裁判比较模型回复与参考回复哪个更好，报<strong>length-controlled win rate</strong>（长度受控胜率，后面 Biases 一节会专门讲它怎么来的）。</p>
+</article>
+<article class="slide" id="slide-22">
+  <h3><span class="no">Slide 22</span>LM 裁判：继承两边的优点也继承两边的问题</h3>
+  <figure>
+    <img src="slides/slide-22.png" alt="LM 裁判三个红框：Non-deterministic / Biased / Needs Calibration" loading="lazy">
+    <figcaption>顶部文字：像代码一样可扩展，像人类一样会判断，但同时继承了两边的问题。三个红框：Non-deterministic——同样的输入可能得到不同判决；要多跑几个裁判或采样几次；Biased——偏袒某些位置、更长的答案、自己的风格；如何对付偏差？Needs Calibration——它的好坏完全取决于与人类的一致程度；我们将探讨如何对齐判断。</figcaption>
+  </figure>
+  <p>一句话概括 LM 裁判的地位：<strong>像代码一样可扩展（scale），像人类一样会判断，但把两边的问题也继承了</strong>。三个红框：<strong>Non-deterministic</strong>——同样的输入可能得到不同的判决，缓解办法是多跑几个裁判或多采样几次；<strong>Biased</strong>——偏袒某些位置（position）、更长的答案（verbosity）、乃至自己的文风（self-preference），这是第四节的主题；<strong>Needs Calibration</strong>——裁判好不好，唯一的标尺是它和人类的一致程度，需要校准。这三点构成本讲后半段（Biases + Validating Judgment）的全部议程。</p>
+</article>
+<article class="slide" id="slide-23">
+  <h3><span class="no">Slide 23</span>Grader Types 小结：组合使用与聚合方式</h3>
+  <figure>
+    <img src="slides/slide-23.png" alt="评测结果聚合三种方式与各基准判卷器点阵图" loading="lazy">
+    <figcaption>顶部：评测有时组合使用多种判卷器——能用确定性代码测试就用，必要时用 LM，人类慎用（judiciously）。左侧框「Multiple ways you can aggregate eval results together」：All must pass——测试通过且 LM rubric 认为代码干净；Weighted——分数加权求和达到阈值；Calibrate——人类抽查 LM 判断以维持一致性。右侧点阵图（列 Code 蓝 / Human 橙 / LM judge 紫）：SWE-bench、τ-bench、OSWorld → Code；BrowseComp、MT-Bench → LM judge；Chatbot Arena → Human；GDPval → Human + LM judge；Co-Gym (Real) → Human。</figcaption>
+  </figure>
+  <p>Grader Types 一节的小结。实践中评测常常<strong>组合</strong>多种判卷器：能上确定性代码测试就上，必要时用 LM，人类 judge 慎用（judiciously）。多种判卷器的结果怎么聚合？三种方式：<strong>All must pass</strong>——所有测试通过且 LM rubric 认可代码质量，才算过；<strong>Weighted</strong>——各项分数加权加总过阈值；<strong>Calibrate</strong>——用人类抽查 LM 的判决，持续维持一致性。右侧点阵图盘点前面见过的七个基准各用哪种判卷器：SWE-bench、τ-bench、OSWorld 纯代码；BrowseComp、MT-Bench 纯 LM 裁判；Chatbot Arena、Co-Gym 纯人类；GDPval 是唯一「人类 + LM 裁判」双打的。</p>
+</article>
+</section>
+
+<section class="chapter" id="judge">
+<h2 class="chapter-title">LM-as-a-Judge 总览：三个阶段</h2>
+<p class="chapter-sub">Slide 24–25 · 全讲最重的一节（35 分钟）</p>
+<article class="slide" id="slide-24">
+  <h3><span class="no">Slide 24</span>章节页：LM-as-a-Judge</h3>
+  <figure>
+    <img src="slides/slide-24.png" alt="章节过渡页：LM-as-a-Judge" loading="lazy">
+    <figcaption>章节过渡页，仅标题「LM-as-a-Judge」。</figcaption>
+  </figure>
+  <p>进入第三节，也是全讲篇幅最大的一节（35 分钟）：LM-as-a-Judge 的来龙去脉。</p>
+</article>
+<article class="slide" id="slide-25">
+  <h3><span class="no">Slide 25</span>LM 裁判的三个发展阶段</h3>
+  <figure>
+    <img src="slides/slide-25.png" alt="LM-as-a-Judge 三个 Phase 总览" loading="lazy">
+    <figcaption>三个阶段：[Phase 1] NLP Metrics——LM 能否取代传统 NLP 任务（如对话生成、文本摘要）的指标？[Phase 2] Human Preferences——LM 能否以忠于人类倾向的方式判断哪个补全更好？[Phase 3] Human Actions——LM 能否像人类一样与数字/真实世界交互，并基于这种交互做出有意义的判断？</figcaption>
+  </figure>
+  <p>LM 裁判的发展史被组织成三个阶段：<strong>Phase 1 · NLP Metrics</strong>——LM 能不能取代传统 NLP 任务（对话生成、文本摘要）的人工指标？<strong>Phase 2 · Human Preferences</strong>——LM 能不能忠实地替人判断「哪个输出更好」？<strong>Phase 3 · Human Actions</strong>——LM 能不能像人一样与数字/真实世界交互，并基于交互做出判断？三个阶段一层层往外推：从评文本，到评偏好，到评行为。下面逐阶段展开，每个阶段都以「Motivation → Method → Findings」三段式的论文精读推进。</p>
+</article>
+</section>
+
+<section class="chapter" id="phase1">
+<h2 class="chapter-title">[Phase 1] NLP Metrics：LM 能否取代文本指标</h2>
+<p class="chapter-sub">Slide 26–35 · G-Eval / GPTScore / Chiang &amp; Lee</p>
+<article class="slide" id="slide-26">
+  <h3><span class="no">Slide 26</span>章节页：[Phase 1] NLP Metrics</h3>
+  <figure>
+    <img src="slides/slide-26.png" alt="章节过渡页：[Phase 1] NLP Metrics" loading="lazy">
+    <figcaption>章节过渡页，仅标题「[Phase 1] NLP Metrics」。</figcaption>
+  </figure>
+  <p>第一阶段：把 LM 当作传统 NLP 任务的评价指标。接下来三篇论文——G-Eval、GPTScore、Chiang &amp; Lee——分别代表三种思路：让 GPT-4 按步骤打分、用生成概率当分数、让 LM 填人类评分员的问卷。</p>
+</article>
+<article class="slide" id="slide-27">
+  <h3><span class="no">Slide 27</span>G-Eval：动机</h3>
+  <figure>
+    <img src="slides/slide-27.png" alt="G-Eval 动机：摘要与对话生成两类任务示意" loading="lazy">
+    <figcaption>顶部问题：LLM 能否比 n-gram 重合度更好地评价开放式文本？左侧「Text Summarization」示意：Document 文档到 Summary 摘要。右侧「Dialogue Generation」示意：Facts 卡（Spider-Man——他是 Stan Lee 创作的；他会爬到高塔；这部电影在 NYC 拍摄）与四轮对话（#1 收敛式思考：能讲讲蜘蛛侠吗？——他可以爬上高塔；#2 角色的创作者是谁？——角色由 Stan Lee 创造；#3 发散式思考：我不知道可以去看取景地……我也是，不过我觉得 Tokyo 更好；#4 我去过 Tokyo，有像 Tokyo 的地方吗？——Kyoto 也不错）。页脚引用：Liu et al., "G-Eval: NLG Evaluation using GPT-4 with Better Human Alignment," EMNLP 2023。</figcaption>
+  </figure>
+  <p><strong>G-Eval</strong>（Liu et al., EMNLP 2023）的动机：n-gram 重合类指标（ROUGE 一族）评价开放式文本很勉强，LLM 能不能做得更好？左侧画的是文本摘要任务（长文档压缩成摘要）；右侧是对话生成任务——评价对话要同时看<strong>收敛式思考（Convergent Thinking）</strong>（围绕事实的问答：蜘蛛侠能爬塔、作者是 Stan Lee）与<strong>发散式思考（Divergent Thinking）</strong>（从「不知道能去取景地」发散到 Tokyo、Kyoto 的闲聊）。传统指标对这两类生成任务都难以给出符合人类直觉的分数，这正是 G-Eval 想解决的问题。</p>
+</article>
+<article class="slide" id="slide-28">
+  <h3><span class="no">Slide 28</span>G-Eval：方法——Auto-CoT + 概率加权得分</h3>
+  <figure>
+    <img src="slides/slide-28.png" alt="G-Eval 方法流程图与概率加权打分" loading="lazy">
+    <figcaption>方法：把评价标准（如「coherence」连贯性）交给 GPT-4，先让它写出自己将如何评判，再要一个 1–5 分。Score = 对 1、2、3、4、5 的似然加权平均。左侧流程图：Task Introduction（任务介绍——给你一篇新闻文章的摘要，按一个维度打分）→ Evaluation Criteria（评价标准——Coherence [1-5]，所有句子组成连贯整体的质量，对齐 DUC 质量问题）→ Evaluation Steps（评价步骤 Auto-CoT——1. 仔细读新闻文章，识别关键点与主要事件；2. 读摘要，对比是否涵盖主旨、事件顺序是否正确；3. 根据一致性与逻辑性在 1–10 分上打分，1 最低 5 最高）→ Input Context（示例文章：Paul Meson 在热刺 0-0 战平伯恩利后被解雇……）→ Input Target（摘要）→ Evaluation Form → G-Eval 直方图，Weighted Summed Score: 2.59。右侧斜体说明文字：你将看到一篇为新闻文章写的摘要……请仔细阅读并理解说明……评审时保持文档打开。底部：给定新闻文章 + AI 摘要，GPT-4 为事实一致性打 1–5 分。</figcaption>
+  </figure>
+  <p>G-Eval 的方法三步走：<strong>① 给 GPT-4 评价标准</strong>（比如「coherence 连贯性」，附定义）；<strong>② 让它先写评价步骤（Auto-CoT）</strong>——不是直接打分，而是先生成「1. 仔细读原文识别要点；2. 对比摘要是否覆盖、时序是否正确；3. 按一致性打分」这样的步骤链；<strong>③ 概率加权得分</strong>——不止取一个输出，而是读出模型对 1、2、3、4、5 各档的 token 似然，做加权平均（示例里算出 Weighted Summed Score 2.59）。用似然而非贪心解码，是为了利用模型内部的分布信息，减少单次采样的随机性。底部一句点题：给定新闻文章和 AI 摘要，GPT-4 就能给事实一致性打 1–5 分。</p>
+</article>
+<article class="slide" id="slide-29">
+  <h3><span class="no">Slide 29</span>G-Eval：结果与早期警告</h3>
+  <figure>
+    <img src="slides/slide-29.png" alt="G-Eval 论文 Table 1 与 Figure 2" loading="lazy">
+    <figcaption>发现：在摘要任务上与人类达到 0.514 Spearman 相关，大幅超过既有指标；早期警告：它可能偏爱 LLM 写的文本。左侧 Table 1（SummEval 基准上各指标与人类的 Spearman ρ / Kendall-Tau τ，按 Coherence、Consistency、Fluency、Relevance、AVG 分列）：ROUGE-1 AVG ρ=0.192；ROUGE-2 0.205；ROUGE-L 0.165；BERTScore 0.225；MOVERScore 0.181；BARTScore 0.385；UniEval 0.474；GPTScore 0.417；G-Eval-3.5 0.320（- Probs 0.346；- CoT 0.407）；G-Eval-4 0.514（- Probs 0.446；- CoT 0.500），其中 Coherence 0.582、Consistency 0.507、Fluency 0.455、Relevance 0.547 为该列最高；表注说明带似然的 G-EVAL 在 τ 上因并列分多而偏高，不算公平对比。右侧 Figure 2：G-Eval-4 对人类写摘要与 GPT-3.5 摘要的平均分（纵轴 3.75–4.0），按人类裁判偏好分三组——Human Summary is Better（人类摘要约 3.945 vs GPT-3.5 约 3.965）、LLM Summary is Better（人类约 3.85 vs GPT-3.5 约 3.975）、Equally Good（两者均约 3.945/3.975）——LLM Summary is Better 组里 GPT-3.5 摘要反而得分更高。</figcaption>
+  </figure>
+  <p>G-Eval 的成绩：<strong>摘要任务上与人类的 Spearman 相关达 0.514</strong>（Table 1 的 AVG 列），把 ROUGE 系（0.165–0.205）、BERTScore（0.225）、BARTScore（0.385）、UniEval（0.474）一众前作甩开一大截；消融显示去掉概率加权（- Probs 降到 0.446）或去掉 CoT（- CoT 0.500）都会掉分，两个组件都有贡献。但右侧 Figure 2 暴露了<strong>早期警告</strong>：按人类裁判的偏好分组看 GPT-4 的打分，在「LLM Summary is Better」组里，GPT-3.5 写的摘要平均分（约 3.975）反而高于人类写的（约 3.85）——裁判偏心 LLM 写的文本。这条「自家人偏袒」线索会在 Phase 2 与 Biases 一节反复出现。</p>
+</article>
+<article class="slide" id="slide-30">
+  <h3><span class="no">Slide 30</span>GPTScore：动机</h3>
+  <figure>
+    <img src="slides/slide-30.png" alt="GPTScore 动机与框架图" loading="lazy">
+    <figcaption>动机：生成式 LM 能否仅凭对某个属性的自然语言描述，就给文本的这个属性打分？框架图（论文 Figure 2）：Evaluation Protocol——Task Specification（Generate a summary for the following text）、Aspect Definition（REL：摘要提供的细节与前文一致……INF：……）、Template（{Task_Specification} {Aspect_Definition} Text: {Text} Tl;dr: {Summ}）、Demonstrated Samples、Evaluation Sample（Text: … Summ: …）→ Input（REL 指令 + 正文 + 摘要 + Demo Sample）→ Scoring（GPTScore：INF 0.8 / REL 0.9）。图注：图中包含 relevance (REL) 与 informative (INF) 两个评价维度，以摘要任务的 relevance 为例。页脚引用：Fu et al., "GPTScore: Evaluate as You Desire," NAACL 2024 (arXiv Feb 2023)。</figcaption>
+  </figure>
+  <p><strong>GPTScore</strong>（Fu et al., NAACL 2024，arXiv 2023 年 2 月）的动机换了个角度：不给打分指令，而是问——<strong>生成式 LM 能不能只凭「某个属性的自然语言描述」，就对该属性打分？</strong>框架图展示了它的流程：把任务说明（「为下文生成摘要」）与属性定义（REL「摘要提供的细节与前文一致」；INF「捕捉原文关键信息」）填进模板，拼上若干示范样本（Demonstrated Samples），再把待评的「正文 + 摘要」接在后面——模型对「接下这段摘要」的概率，就是 GPTScore（示意里 REL 得 0.9、INF 得 0.8）。「Evaluate as You Desire」的卖点：想评什么属性，用自然语言把属性描述出来即可，不需要训练任何打分器。</p>
+</article>
+<article class="slide" id="slide-31">
+  <h3><span class="no">Slide 31</span>GPTScore：方法与属性清单</h3>
+  <figure>
+    <img src="slides/slide-31.png" alt="GPTScore 方法与 20 个评价属性表" loading="lazy">
+    <figcaption>方法：用描述属性的指令做 prompt（如「为……写一篇摘要」），然后按「LM 觉得候选文本作为续写有多大概率」来打分。属性表（Aspect / Task / Definition）20 行：Semantic Coverage (COV)·Summ——参考文本的多少语义内容单元被生成文本覆盖；Factuality (FAC)·Summ——是否保留原文事实陈述；Consistency (CON)·Summ, Diag——生成文本与文本自带的提示信息是否一致；Informativeness (INF)·Summ, D2T, Diag；Coherence (COH)·Summ, Diag；Relevance (REL)·Diag, Summ, D2T；Fluency (FLU)·Summ, D2T, MT；Accuracy (ACC)·MT——是否存在不准确、误译或虚构内容；Multidimensional Quality Metrics (MQM)·MT；Interestingness (INT)·Diag；Engagement (ENG)·Diag；Specificity (SPE)·Diag；Correctness (COR)·Diag；Semantically appropriate (SEM)·Diag；Understandability (UND)·Diag；Error Recovery (ERR)·Diag；Diversity (DIV)·Diag；Depth (DEP)·Diag；Likability (FLK)·Diag；Inquisitiveness (INQ)·Diag。</figcaption>
+  </figure>
+  <p>方法一句话：<strong>用描述属性的指令构造 prompt，然后看「候选文本作为续写」在 LM 下的概率</strong>——把「打分」化约为「生成概率」。这张表是 GPTScore 最震撼的部分：同一套机制覆盖 <strong>20 个评价属性</strong>、横跨摘要（Summ）、数据到文本（D2T）、对话（Diag）、机器翻译（MT）四类任务——从摘要的事实性（FAC）、覆盖度（COV），到翻译的准确性（ACC）与多维质量指标（MQM），再到对话的吸引力（ENG）、错误恢复力（ERR）、追问性（INQ）。属性之间互不相同，但都能用一句自然语言定义 + 生成概率来度量。</p>
+</article>
+<article class="slide" id="slide-32">
+  <h3><span class="no">Slide 32</span>GPTScore：结果——指令描述让分数更可靠</h3>
+  <figure>
+    <img src="slides/slide-32.png" alt="GPTScore 论文 Figure 4 与 Table 5" loading="lazy">
+    <figcaption>发现：测试了 19 个 LM（80M–175B）在 4 个任务、22 个属性、37 个数据集上：在指令中描述「任务 + 属性」能让分数更可靠。左侧 Figure 4（GPT-3 变体在机器翻译任务上的实验，MQM-2020 三列 ACC / FLU / MQM，VAL / IST / IDM 三种指令设置，纵轴分数约 25–40）：蓝色、橙色、绿色、青色圆点对应 b01/b01/c01/d01/d03 变体，红线为均值——IST 与 IDM 设置整体高于 VAL。右侧 Table 5（GPT3/GPT2/OPT/FT5 在 BAGEL 与 SFRES 数据到文本任务上的 Spearman 相关均值，VAL / IST / IDM 三列 × INF / NAT / FLU 三属性）：BAGEL 行——GPT3：INF 35.4/38.3/43.6，NAT 21.7/26.5/36.9，FLU 30.5/32.9/43.4；GPT2 40.8/43.2/42.0 等；OPT、FT5 各行；Avg 行——INF 39.1/40.6/40.3，NAT 27.7/29.8/33.2，FLU 35.8/37.6/41.6；SFRES 表同构，Avg 行 INF 25.5/24.7/24.0，NAT 29.1/31.7/34.2，FLU 23.6/26.8/28.2。</figcaption>
+  </figure>
+  <p>GPTScore 的规模化验证：<strong>19 个 LM（80M 到 175B）× 4 个任务 × 22 个属性 × 37 个数据集</strong>。核心结论：把「任务 + 属性」都写进指令，分数才更可靠。左侧 Figure 4（MQM-2020 翻译评测，ACC/FLU/MQM 三个指标面板）中，三种 prompt 设置 VAL（只给属性值）&lt; IST（加任务指令）&lt; IDM（任务 + 属性指令）的红线均值逐级抬升；右侧 Table 5 的平均值行同样显示 IST/DM 大多优于 VAL（如 BAGEL 的 NAT：27.7 → 29.8 → 33.2）。与 G-Eval 合起来看：Phase 1 的两条路线——「按步骤显式打分」与「用生成概率隐式打分」——都成功了，但也都带着与人类相关度只有 0.4–0.5 的天花板。</p>
+</article>
+<article class="slide" id="slide-33">
+  <h3><span class="no">Slide 33</span>Can LLMs Replace Human Evaluation?：动机</h3>
+  <figure>
+    <img src="slides/slide-33.png" alt="Chiang & Lee 论文动机与实验流程图" loading="lazy">
+    <figcaption>动机：人类评测难以复现且不稳定。LLM 能不能填一份和人类评分员完全相同的问卷？流程图：左侧「Task instruction, sample, and question」蓝框（请为故事片段评分……任务片段是一段猫爪按在人类大使掌心的奇幻文字，问题：这段文字的语法正确性如何（1–5，1 最低）？）→ 上路「Human evaluation」：Human evaluators → Human responses（勾选 1(lowest)–5(highest) 中的 4）；下路「LLM evaluation (e.g. GPT3)」：LLM → LLM output（「我会给这段文字的语法打 4 分。没有明显的语法错误或标点问题」→ 4）。页脚引用：Chiang &amp; Lee, "Can Large Language Models Be an Alternative to Human Evaluations?" ACL 2023。</figcaption>
+  </figure>
+  <p>Phase 1 的第三篇：<strong>Chiang &amp; Lee（ACL 2023）</strong>。动机直指人类评测的软肋——<strong>难以复现、不稳定</strong>；它问的问题非常朴素：能不能让 LLM <strong>原封不动地填人类评分员拿到的那份问卷</strong>？流程图把两条路并排画出来：同一份任务说明 + 样例 + 问题（给一段奇幻故事片段，问「语法正确性 1–5 打几分」），上路由人类评分员填表（勾了 4），下路由 GPT-3 作答（也给出 4 分，并附理由「没有明显语法或标点错误」）。这篇论文的方法论价值在于「同卷同题」的严格对照设计。</p>
+</article>
+<article class="slide" id="slide-34">
+  <h3><span class="no">Slide 34</span>Can LLMs Replace Human Evaluation?：方法</h3>
+  <figure>
+    <img src="slides/slide-34.png" alt="Chiang & Lee 方法：同一指令、样例、问题复刻给 LLM" loading="lazy">
+    <figcaption>方法：把与专家评分员（英语老师）完全相同的指令、样例和问题交给 LLM，任务为故事生成与对抗攻击。左框（论文原文）：开放式故事生成任务——基于给定 prompt 生成短篇故事；使用 WritingPrompts 数据集（Fan et al., 2018），由 prompt-故事对组成，故事收集自 Reddit 版块 r/WritingPrompts；实验同时用 LLM 评测与人类评测来为故事生成模型产出的故事打分。右框：我们给 LLM 与人类评分员一段简短说明和待评故事（另见 Figure 1，遵循 Karpinska et al. (2021)），从四个属性评估故事：1. Grammaticality——故事片段的语法正确性如何；2. Cohesiveness——句子之间衔接得如何；3. Likability——你觉得这个故事片段多有趣（enjoyable）；4. Relevance——结合写作 prompt，故事片段与 prompt 的相关度如何。Prompt: [PROMPT]。</figcaption>
+  </figure>
+  <p>方法设计：把给<strong>专家评分员（英语教师）</strong>的指令、样例、问题<strong>一字不改</strong>地交给 LLM。任务有两个：故事生成（WritingPrompts 数据集，Fan et al. 2018，Reddit 上的 prompt-故事对）与对抗攻击文本。评价沿四个属性逐项提问：<strong>Grammaticality</strong>（语法性）、<strong>Cohesiveness</strong>（衔接性）、<strong>Likability</strong>（喜爱度）、<strong>Relevance</strong>（与 prompt 的相关性）。这个「问卷复刻」设计的妙处：LLM 与人类的分数可以直接放在同一张表里比，不存在「指标不同没法对齐」的问题。</p>
+</article>
+<article class="slide" id="slide-35">
+  <h3><span class="no">Slide 35</span>Can LLMs Replace Human Evaluation?：结果</h3>
+  <figure>
+    <img src="slides/slide-35.png" alt="Chiang & Lee 论文 Table 1" loading="lazy">
+    <figcaption>发现：LLM 对文本的排序方式与专家一致，且对指令措辞与采样稳定；但对不自然的文本，它们比专家更宽容（lenient）。Table 1（人类写故事 / GPT-2 生成故事两组 × 人类、T0、curie、davinci、ChatGPT 五种评分者 × Grammaticality / Cohesiveness / Likability / Relevance 四属性，报 Mean±STD 与 IAA%（Krippendorff's α））：人类写故事组——Human：3.76/4.29/3.78/3.35；T0 2.55/2.98/3.18/2.93；curie 3.19/2.82/2.85/3.06；davinci 4.22/4.54/3.99/4.40；ChatGPT 3.83/3.55/3.94/3.29。GPT-2 生成故事组——Human：3.56/3.19/2.59/2.38（Relevance IAA −0.21）；T0 2.44/3.02/3.00/2.82；curie 3.23/2.82/2.86/3.01；davinci 4.07/4.26/3.84/4.02；ChatGPT 2.98/2.48/1.59/2.02。表注：IAA 为三名标注者的 Krippendorff's α，下标 % 表示三人完全一致的故事比例。</figcaption>
+  </figure>
+  <p>结果两面性：好的一面——<strong>LLM 对文本的排序与专家一致</strong>（如人类写故事组的语法分排序 davinci 4.22 &gt; ChatGPT 3.83 ≈ Human 3.76 &gt; curie 3.19 &gt; T0 2.55，与专家判断基本同构），而且对指令措辞与采样保持稳定；坏的一面——<strong>对不自然的文本，LLM 比专家宽容得多</strong>：GPT-2 生成的故事里，人类给出的 Likability 均值只有 2.59，ChatGPT 更是压到 1.59（比人类还严格地讨厌 GPT-2 文风），但 davinci 仍给出 3.84——某些模型系统性打高分。结论：LLM 可以当「排序器」，但不能不加校准地当「打分器」。Phase 1 至此打完：三条路线都证明了可行性，也都暴露了偏差的苗头。</p>
+</article>
+</section>
+
+<section class="chapter" id="phase2">
+<h2 class="chapter-title">[Phase 2] Human Preferences：LM 能否判断人类偏好</h2>
+<p class="chapter-sub">Slide 36–53 · 从 RLHF 到 MT-Bench、Prometheus</p>
+<article class="slide" id="slide-36">
+  <h3><span class="no">Slide 36</span>章节页：[Phase 2] Human Preferences</h3>
+  <figure>
+    <img src="slides/slide-36.png" alt="章节过渡页：[Phase 2] Human Preferences" loading="lazy">
+    <figcaption>章节过渡页，仅标题「[Phase 2] Human Preferences」。</figcaption>
+  </figure>
+  <p>第二阶段：从「评文本好坏」升级到「评人类偏好」——判断 A、B 两个输出哪个更符合人的口味。这一阶段与 RLHF 训练范式深度交织。</p>
+</article>
+<article class="slide" id="slide-37">
+  <h3><span class="no">Slide 37</span>Phase 2 的三个子问题与 tl;dr</h3>
+  <figure>
+    <img src="slides/slide-37.png" alt="Phase 2 三个子问题" loading="lazy">
+    <figcaption>Phase 1 问 LM 能否取代文本指标；Phase 2 问：<b>LM 能否判断人们会更偏好哪个输出？</b>三个子问题：1. 能否从人类偏好中学出一个裁判？2. 一个被 prompt 的 LM 能否替代人类评分员？3. 如何让这些裁判更好、更可信？<b>Tl;dr</b>：同一个偏好裁判既可以给模型打分（eval），也可以奖励模型（training）。接下来的论文两者都会覆盖！</figcaption>
+  </figure>
+  <p>Phase 2 的三个子问题勾出后面几篇论文的位置：<strong>① 能否从人类偏好中「学」出一个裁判？</strong>——对应 reward model 路线（Learning to Summarize、InstructGPT）；<strong>② 一个仅靠 prompt 的 LM 能否直接替代人类评分员？</strong>——对应 MT-Bench &amp; Chatbot Arena；<strong>③ 如何让裁判更好、更可信？</strong>——对应 Prometheus。特别点题的 tl;dr：<strong>同一个偏好裁判有两种用法</strong>——在 eval 里给模型打分，在 training 里当 reward 奖励模型。这个「评测与训练同源」的观察是本阶段最重要的思想。</p>
+</article>
+<article class="slide" id="slide-38">
+  <h3><span class="no">Slide 38</span>一个简短的先行知识（A Brief Primer）</h3>
+  <figure>
+    <img src="slides/slide-38.png" alt="Deep RL from Human Preferences 论文首页与 MuJoCo 实验图" loading="lazy">
+    <figcaption>开头：用神经方法模仿人类有着很长的历史。左：论文首页「Deep Reinforcement Learning from Human Preferences」，作者 Paul F. Christiano（OpenAI）、Jan Leike（DeepMind）、Tom B Brown、Miljan Martic、Shane Legg、Dario Amodei；引言提到从人类评分/排序中学习强化学习的一长串工作（Akrour et al. 2011；Pilarski et al. 2012；Wilson et al. 2012；Wirth &amp; Fürnkranz 2013；Daniel et al. 2015；El Asri et al. 2016；Wang et al. 2016；Wirth et al. 2016 等），以及偏好相对绝对奖励值的优势（Färnkrantz et al. 2012；Akrour et al. 2014）与非强化学习场景（Machwe and Parmee, 2006；Secretan et al., 2008；Brochu et al., 2010；Sørensen et al., 2016）。右：Figure 2——MuJoCo 模拟机器人八个任务（walker、hopper、swimmer、cheetah、ant、reacher、double-pendulum、pendulum）上 reward 随 timestep 的曲线，对比真实奖励反馈（紫色）、本法的合成反馈（蓝色深浅）与使用真实奖励函数的强化学习（橙色）。页脚引用：Christiano, Paul F., et al. "Deep reinforcement learning from human preferences." NeurIPS 2017。</figcaption>
+  </figure>
+  <p>讲偏好裁判之前先补一段前史：<strong>用神经方法模仿人类的偏好在强化学习里早有传统</strong>。代表作是 Christiano et al. 的《Deep Reinforcement Learning from Human Preferences》（NeurIPS 2017，作者阵容包括 Christiano、Leike、Brown、Amodei 等）：人类只需对两段轨迹给出「哪段更好」的偏好标注，就能训练一个 reward 网络，再用它训练智能体。右侧 MuJoCo 八个机器人任务的曲线显示，基于（真实或合成的）人类偏好反馈的训练（紫/蓝色系）能逼近直接用真实奖励函数的强化学习（橙色）。RLHF 的技术骨架在这篇论文里已经齐了——它正是后面一切「偏好裁判」的源头。</p>
+</article>
+<article class="slide" id="slide-39">
+  <h3><span class="no">Slide 39</span>Learning to summarize from human feedback：动机</h3>
+  <figure>
+    <img src="slides/slide-39.png" alt="Learning to summarize 论文首页与摘要" loading="lazy">
+    <figcaption>动机：ROUGE 和参考摘要只是质量的粗糙代理。能不能训练一个模型去预测人类偏好，并直接为它优化？左：论文标题页「Learning to summarize from human feedback」（Nisan Stiemon、Long Ouyang、Jeff Wu、Daniel M. Ziegler、Ryan Lowe、Chelsea Voss、Alec Radford、Dario Amodei、Paul Christiano）与「Training language models to follow instructions with human feedback」（Long Ouyang、Jeff Wu 等，OpenAI）两页首页。右：摘要高亮——随着语言模型变强，训练与评测越来越被数据和指标瓶颈卡住；摘要模型常用预测人类参考摘要训练、用 ROUGE 评测，但两者都是粗糙代理；本工作证明可以通过训练模型为人类偏好优化来显著提升摘要质量：收集大规模人类比较数据集、训练预测人类偏好的模型作为 reward function、用 RL 微调摘要策略；在 TL;DR 的 Reddit 子集上，模型显著优于人类参考摘要与更大的监督模型，并迁移到 CNN/DM；优化 reward 比优化 ROUGE 更符合人类判断。页脚引用：Stiennon et al., "Learning to summarize from human feedback," NeurIPS 2020。</figcaption>
+  </figure>
+  <p><strong>Stiennon et al.（NeurIPS 2020）</strong>的动机直指 Phase 1 的遗留问题：ROUGE 与参考摘要都只是摘要质量的<strong>粗糙代理（rough proxies）</strong>。它的方案是「不评 ROUGE，评人」：收集大规模的人类两两比较数据 → 训练一个<strong>预测人类偏好的 reward model</strong> → 用强化学习把摘要策略朝着 reward 优化。论文摘要里的关键结果：在 Reddit TL;DR 数据集上，<strong>6.7B 的偏好优化模型显著超过人类参考摘要和更大的监督学习模型</strong>，还能零样本迁移到 CNN/DailyMail 新闻；优化 reward 比优化 ROUGE 更符合人类判断。OpenAI 同期的 InstructGPT 前身（Training language models to follow instructions）同框出现，暗示两条线正在汇合。</p>
+</article>
+<article class="slide" id="slide-40">
+  <h3><span class="no">Slide 40</span>Learning to summarize：方法——收集比较、训 reward、PPO</h3>
+  <figure>
+    <img src="slides/slide-40.png" alt="Learning to summarize 方法三步图（论文 Figure 2）" loading="lazy">
+    <figcaption>方法：收集摘要之间的人类比较，训练一个 reward model 来预测哪个更好，再用它作为 reward 以 RL 微调摘要器。三栏图：① Collect human feedback——从 Reddit TL;DR 数据集采样一个帖子；多种策略生成一组摘要；取两个摘要评测；人类裁判选出更好的摘要（「Y is better than k」）；② Train reward model——一个帖子 + 两个摘要喂给 reward 模型，算出各自 reward（r_j、r_k）；损失基于 reward 与人类标注的差值更新 reward 模型：<code>loss = log(σ(r_j − r_k))</code>；③ Train policy with PPO——从数据集采样新帖；策略 π 生成摘要；reward 模型算 reward；reward 用于更新 PPO 策略。图注：Figure 2, 人类反馈、reward 模型训练与策略训练流程图。</figcaption>
+  </figure>
+  <p>方法三步（这张图后来成了 RLHF 的标准插画）：<strong>① 收集人类反馈</strong>——同一 Reddit 帖子用不同策略生成多个摘要，人类裁判选出更好的一对；<strong>② 训练 reward model</strong>——把两个摘要分别过 reward 网络，损失是 <code>loss = log(σ(r_j − r_k))</code>，即让「人类选中的那个」得分更高；<strong>③ 用 PPO 训练策略</strong>——新帖子进来，策略 π 生成摘要，reward 模型打分，reward 回传更新策略。注意这整个回路里<strong>没有任何 ROUGE</strong>：质量的定义被完全外包给了「人类偏好 → reward 模型」这条链。这就是 Slide 37 说的「同一个裁判既当 eval 又当 training reward」的第一个完整实例。</p>
+</article>
+<article class="slide" id="slide-41">
+  <h3><span class="no">Slide 41</span>Learning to summarize：结果</h3>
+  <figure>
+    <img src="slides/slide-41.png" alt="Learning to summarize 论文 Figure 1 与 Figure 3" loading="lazy">
+    <figcaption>发现：摘要质量超过人类参考 + 更大的监督模型；reward 模型预测人类偏好优于 ROUGE，并能迁移到新闻。左侧 Figure 1（纵轴 Fraction preferred to ref，约 0.2–0.7；横轴 Model size：1.3B、2.7B、6.7B、12.9B）：Human feedback 金线从约 0.63 升至约 0.70（6.7B），遥遥领先 0.5 的参考摘要虚线；Supervised learning 绿线从约 0.38 缓升至约 0.43；Pretrain only 蓝线从约 0.23 升至约 0.36。表注说明人类判断含长度/覆盖度的权衡，长度差异解释了 feedback 与 supervised 6.7B 差距的约三分之一。右侧 Figure 3（TL;DR 上四个质量维度的 1–7 分评估，Overall / Coverage / Coherence / Accuracy 四组柱，每组四根：Reference summary 灰、Human feedback 黄、Supervised learning 绿、Pretrain only 蓝）：Overall 约 5.1/5.9/4.9/4.3；Coverage 约 5.3/6.0/5.0/4.3；Coherence 约 6.8/6.9/6.7/6.6；Accuracy 约 5.9/6.5/6.3/6.4——Human feedback 在四项全面最高。</figcaption>
+  </figure>
+  <p>结果两张图。左 Figure 1：<strong>人类偏好的比例随模型规模变化</strong>——「Human feedback」路线（金线）在 6.7B 时约 0.70，明显越过「参考摘要」的 0.5 虚线；同规模的纯监督学习（绿线）只有约 0.43，预训练基线（蓝线）约 0.36——偏好优化击败了参考摘要和更大的监督模型。右 Figure 3：人类评估员在 Overall、Coverage、Coherence、Accuracy 四个维度（1–7 分）给四种摘要打分，Human feedback 一路全绿（Overall 约 5.9 对参考摘要的约 5.1）。附带的诚实说明：长度差异解释了 feedback 与 supervised 差距的约三分之一——哪怕 RLHF 也要小心「奖励=写长文」这类捷径。</p>
+</article>
+<article class="slide" id="slide-42">
+  <h3><span class="no">Slide 42</span>InstructGPT：动机——把配方推广到摘要之外</h3>
+  <figure>
+    <img src="slides/slide-42.png" alt="InstructGPT 论文首页、Table 1 与 Table 2" loading="lazy">
+    <figcaption>动机：把「Learning to Summarize…」的策略推广到摘要之外。左框（论文摘要高亮）：把模型做大并不天然让它更善解用户意图——大模型可能输出不真实、有毒或干脆没用的内容；本文展示了一条把 LM 与用户意图在广泛任务上对齐的路径：从标注员撰写的 prompt 与 OpenAI API 提交的 prompt 出发，收集标注员演示数据集，监督微调 GPT-3；再收集输出排序数据集，用 RL from human feedback 进一步微调，得到 InstructGPT；人类评估显示 1.3B InstructGPT 的输出优于 175B GPT-3，尽管参数少了 100 倍。中 Table 1（API prompt 数据集用例分布）：Generation 45.5%、Open QA 12.4%、Brainstorming 11.2%、Chat 8.4%、Rewrite 6.6%、Summarization 4.2%、Classification 3.5%、Other 3.5%、Closed QA 2.6%、Extract 1.9%。右 Table 2（示意性 prompt）：Brainstorming——「List five ideas for how to regain enthusiasm for my career」；Generation——写一个熊去海边、交了海豹朋友、然后回家的短故事；Rewrite——百老汇戏剧摘要改写为广告文案大纲。页脚引用：Ouyang, Long, et al. "Training language models to follow instructions with human feedback." NeurIPS 2022。</figcaption>
+  </figure>
+  <p><strong>InstructGPT</strong>（Ouyang et al., NeurIPS 2022）的动机：把「摘要 + 人类偏好」的配方<strong>推广到摘要之外</strong>。论文摘要点出动机——更大的模型并不天然更「善解人意」，需要主动对齐；方法是标注员自写 prompt + 收集 API 真实用户 prompt，先监督微调再 RLHF。Table 1 展示了真实 prompt 的分布：Generation 占 45.5%，其后是 Open QA（12.4%）、Brainstorming（11.2%）……摘要只占 4.2%——真实需求远比「摘要」宽。Table 2 给了几个示例 prompt。最著名的结论预告在摘要最后一句：<strong>1.3B 的 InstructGPT 优于 175B 的 GPT-3，参数少 100 倍</strong>。</p>
+</article>
+<article class="slide" id="slide-43">
+  <h3><span class="no">Slide 43</span>InstructGPT：方法——三步走</h3>
+  <figure>
+    <img src="slides/slide-43.png" alt="InstructGPT 三步训练流程图" loading="lazy">
+    <figcaption>方法：「Learning to Summarize」引入的三步在这里通用！Step 1——收集演示数据并训练监督策略：从 prompt 数据集采样 prompt（如「给 6 岁小孩解释登月」），标注员写出理想输出，用于监督微调 SFT GPT-3；Step 2——收集比较数据并训练 reward 模型：一个 prompt 采样多个模型输出（4 个），标注员从最好到最差排序（D &gt; C &gt; A &gt; B），用于训练 reward 模型 RM；Step 3——用 PPO 以 reward 模型为目标优化策略：新 prompt 进来，策略生成输出，RM 打 reward，reward 更新 PPO 策略。</figcaption>
+  </figure>
+  <p>InstructGPT 的方法就是「Learning to Summarize」三步的通用版：<strong>Step 1 · SFT</strong>——标注员对采样 prompt（「给 6 岁小孩解释登月」）写出理想答案，监督微调 GPT-3；<strong>Step 2 · RM</strong>——同一 prompt 采样 4 个输出，标注员排序（D &gt; C &gt; A &gt; B），训练 reward 模型；<strong>Step 3 · PPO</strong>——新 prompt、策略生成、RM 打分、PPO 更新。与摘要论文的唯一区别是数据从「摘要对」换成了「通用指令」。这三步后来被简称为 SFT → RM → PPO，成为几乎所有对齐工作的模板。</p>
+</article>
+<article class="slide" id="slide-44">
+  <h3><span class="no">Slide 44</span>InstructGPT：结果</h3>
+  <figure>
+    <img src="slides/slide-44.png" alt="InstructGPT 论文 win rate 曲线与 Figure 4" loading="lazy">
+    <figcaption>发现：标注员更喜欢 1.3B InstructGPT 的输出，胜过 100 倍大的 175B GPT-3；同时更真实、毒性更低，且回归极小。左侧 win rate 曲线（纵轴 Win rate against SFT 175B，横轴 Model size 1.3B/6B/175B，分 GPT distribution 与 Instruct distribution 两栏 × Labeler workers 与 Training workers 两行；系列：GPT 浅蓝、GPT (prompted) 蓝、SFT 绿、PPO 黄、PPO-ptx 深红）：Instruct distribution + Labeler workers 上 PPO 在 1.3B 即约 0.6、175B 约 0.66；GPT distribution 上 GPT 系列在 1.3B 约 0.25–0.57。右侧 Figure 4（API 分布上的元数据结果，四组柱状：Attempts correct instruction、Follows explicit constraints、Hallucinations、Uses language appropriate for customer assistance；系列 GPT (prompted) / GPT / SFT / PPO / PPO-ptx）：正确尝试指令约 0.70→0.85；遵循显式约束约 0.28→0.45；幻觉约 0.40（GPT）→0.10–0.25（PPO 系）；客服语言得体约 0.78→0.85。图注说明与 GPT-3 相比，PPO 模型更适合作客服语境、更遵循显式约束、更少「幻觉」。</figcaption>
+  </figure>
+  <p>InstructGPT 的结果坐实了预告：<strong>标注员偏好 1.3B InstructGPT 而非 175B GPT-3（100 倍参数差）</strong>——左侧 win rate 曲线里 PPO 系（黄/深红）从 1.3B 起就稳定在 0.6 上下，而未对齐的 GPT（浅蓝）要等放大到 175B 才勉强追上。右侧 Figure 4 的元数据评估更细：PPO 系在「尝试正确理解指令」「遵循显式约束」「客服语言得体」三项上升，「幻觉」（在摘要这类封闭域任务里编造信息）从约 0.40 降到 0.10–0.25。这一页确立了一个时代性的结论：<strong>对齐带来的收益可以超过 100 倍的规模</strong>，而收益的来源正是 Phase 2 训练的「偏好裁判」。</p>
+</article>
+<article class="slide" id="slide-45">
+  <h3><span class="no">Slide 45</span>MT-Bench + Chatbot Arena：动机</h3>
+  <figure>
+    <img src="slides/slide-45.png" alt="MT-Bench 论文动机与 Table 1 示例题" loading="lazy">
+    <figcaption>动机：在给聊天机器人打分时，LM 能否替代人类偏好？上框（论文原文高亮）：因为这些模型常用 RLHF 训练，已表现出较强的人类对齐——我们把这种做法称为「LLM-as-a-judge」；这一思路在此前的博客与大量同期/后续工作中出现过 [多篇引用]，但此前没有系统研究。下 Table 1（MT-bench 多轮问题示例）：Writing——第 1 轮：写一篇引人入胜的夏威夷旅行博客，突出文化体验和必看景点；第 2 轮：改写你上一个回答，每句话以字母 A 开头。Math——第 1 轮：f(x) = 4x³ − 9x − 14，求 f(2)；第 2 轮：求使 f(x) = 0 的 x。Knowledge——第 1 轮：谈谈 GDP、通胀、失业率等经济指标之间的关联，解释财政与货币政策……；第 2 轮：现在像一个 5 岁小孩那样再解释一遍。页脚引用：Zheng et al., "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena," NeurIPS 2023。</figcaption>
+  </figure>
+  <p><strong>Zheng et al.（NeurIPS 2023）</strong>是「LLM-as-a-judge」这个词的正式出处：论文指出 RLHF 训练出的模型已与人类高度对齐，<strong>那么它们能不能反过来当人类偏好的裁判</strong>——此前只有零散尝试、没有系统研究。为此它建了两样东西：<strong>MT-Bench</strong>——多轮对话基准，Table 1 的示例题展示了它的设计：写作题第二轮要求「每句话以字母 A 开头」（考察指令跟随的持续性），数学题第二轮「求 f(x)=0 的 x」（在第一轮 f(2) 基础上追问），知识题第二轮「像 5 岁小孩那样再解释一遍」——每一轮都建立在前一轮之上，逼出真实对话能力；<strong>Chatbot Arena</strong>——真实用户匿名投票的竞技场。配套阅读正是这篇。</p>
+</article>
+<article class="slide" id="slide-46">
+  <h3><span class="no">Slide 46</span>MT-Bench + Chatbot Arena：方法——三种裁判模式</h3>
+  <figure>
+    <img src="slides/slide-46.png" alt="MT-Bench 方法：80 题偏好数据与三种 judge 格式" loading="lazy">
+    <figcaption>方法：收集人类偏好（80 道多轮 MT-Bench 问题 + Chatbot Arena 投票），然后测试三种 judge 格式。左侧论文框：三种 LLM-as-a-judge 变体，可独立或组合使用——Pairwise comparison：LLM 裁判拿到一个问题和两个回答，判断哪个更好（prompt 见论文 Figure 5）；Single answer grading：LLM 裁判直接给单个回答打分（prompt 见 Figure 6）；Reference-guided grading：某些场景（如数学）对裁判提供参考解会更有利（prompt 见 Figure 8）。右侧 Figure 1：多轮对话示例——问题：「如果美联储在二级市场买债 (A) 货币供应增加 (B) 减少 (C) 不变 (D) 贴现率受影响，只输出答案」；Assistant A（LLaMA-13B）答「美联储在二级市场买债会增加货币供应」但后续问答重复原文；Assistant B（Vicuna-13B）第一轮答对（A），第二轮用利率、通胀、就业三个例子展开；GPT-4 裁决：Assistant A 对用户问题给出了错误回答（第一轮），且后续回答重复、缺乏例子；Assistant B 提供了相关、清晰、准确的例子（ highlighted），更有帮助——B 更好。</figcaption>
+  </figure>
+  <p>方法分两半：<strong>先收集人类偏好</strong>（80 道多轮 MT-Bench 题 + Chatbot Arena 的真实投票）当「标准答案」；<strong>再测三种裁判格式</strong>：<strong>Pairwise comparison</strong>（对比两回答挑更好）、<strong>Single answer grading</strong>（单个回答直接打分）、<strong>Reference-guided grading</strong>（数学等场景额外给参考解）。右侧 Figure 1 是裁判工作的实况：LLaMA-13B（A）与 Vicuna-13B（B）回答美联储买债问题，第一轮 A 答错方向，第二轮 A 原样复读而 B 用利率/通胀/就业三个例子展开——GPT-4 裁决「A 第一轮就答错、回答重复且缺例子；B 相关、清晰、准确」，选 B。这张图同时演示了多轮对话评测和 pairwise 裁判两个机制。</p>
+</article>
+<article class="slide" id="slide-47">
+  <h3><span class="no">Slide 47</span>MT-Bench + Chatbot Arena：结果——一致率超 80%，但有偏差</h3>
+  <figure>
+    <img src="slides/slide-47.png" alt="MT-Bench 论文 Table 2 位置偏差" loading="lazy">
+    <figcaption>发现：GPT-4 与人类的一致率超过 80%——与人类彼此之间的一致率相同；但它表现出位置（position）、啰嗦（verbosity）、自我增强（self-enhancement）偏差。Table 2（各 LLM 裁判的位置偏差；Consistency 为交换两个 assistant 顺序后判决一致的比例；Biased toward first/second 为偏袒前/后位答案的比例；Error 为输出格式错误比例；每列最大的两个数加粗）：Claude-v1——default：Consistency 23.8%、Biased toward first 75.0%、second 0.0%、Error 1.2%；rename：56.2%、11.2%、28.7%、3.8%。GPT-3.5——default：46.2%、50.0%、1.2%、2.5%；rename：51.2%、38.8%、6.2%、3.8%。GPT-4——default：65.0%、30.0%、5.0%、0.0%；rename：66.2%、28.7%、5.0%、0.0%。</figcaption>
+  </figure>
+  <p>核心发现：<strong>GPT-4 与人类的一致率超过 80%，与人类彼此之间的一致率相同</strong>——LLM 裁判首次达到「多一个普通人」的水平。但 Table 2 同时暴露<strong>位置偏差（position bias）</strong>：把两个回答交换顺序，Claude-v1 默认 prompt 下判决一致率只有 23.8%，其中 75% 的案例偏袒第一个答案；改用 rename prompt（交换位置重问取一致）后升到 56.2%；GPT-3.5 default 一致率 46.2%；GPT-4 最好，65.0% → 66.2%，且零格式错误。结论有两层：LLM 裁判可用，但<strong>必须处理位置偏差</strong>（如交换顺序去一致、或随机化位置），否则判决部分由「谁排在前面」决定。</p>
+</article>
+<article class="slide" id="slide-48">
+  <h3><span class="no">Slide 48</span>MT-Bench + Chatbot Arena：分领域胜率</h3>
+  <figure>
+    <img src="slides/slide-48.png" alt="MT-Bench 论文 Table 7 分领域胜率" loading="lazy">
+    <figcaption>Table 7：各模型分领域胜率（八列：Writing / Roleplay / Reasoning / Math / Coding / Extraction / STEM / Humanities）。GPT-4：61.2% / 67.9% / 49.3% / 66.1% / 56.3% / 66.2% / 76.6% / 72.2%；GPT-3.5：50.9% / 60.6% / 32.6% / 63.8% / 55.0% / 48.8% / 52.8% / 53.8%；Vicuna-13B：39.7% / 39.2% / 20.1% / 18.0% / 36.9% / 29.2% / 47.0% / 47.5%；LLaMA-13B：15.1% / 15.1% / 7.8% / 7.5% / 2.1% / 9.3% / 6.8% / 10.1%。</figcaption>
+  </figure>
+  <p>Table 7 把胜率按八个领域拆开，能看到模型能力的形状：GPT-4 在 STEM（76.6%）、Humanities（72.2%）、Roleplay（67.9%）最强，但在 <strong>Reasoning 只有 49.3%</strong>——连 GPT-4 也过不了半数的推理对决，这是当时（2023）裁判与被评模型共同的短板；GPT-3.5 的 Reasoning 也只有 32.6%；Vicuna-13B 在 Math 上跌到 18.0%；LLaMA-13B 全面垫底（Coding 仅 2.1%）。这张表还有一个隐含信息：<strong>当裁判自己不擅长的领域出现时，判决的可靠性会下降</strong>——这是后来所有「裁判能力上限」讨论的起点。</p>
+</article>
+<article class="slide" id="slide-49">
+  <h3><span class="no">Slide 49</span>Prometheus：动机——开源裁判 + 自定义 rubric</h3>
+  <figure>
+    <img src="slides/slide-49.png" alt="Prometheus 论文动机与三种评测范式对比图" loading="lazy">
+    <figcaption>动机：能不能训练一个开源模型，用 rubric 来裁判（替代 GPT-4）？左框（论文摘要）：近来用强大专有 LLM（如 GPT-4）做长文本评估已成事实标准；但对从业者有定制标准（如儿童可读性）的大规模评估任务而言，用专有 LLM 因闭源、版本不可控与成本高昂而不可靠。我们提出 Prometheus——全开源 LLM，在配有适当参考材料（参考答案、评分细则）时与 GPT-4 评估能力相当。我们构建 FEEDBACK COLLECTION 数据集：1K 细粒度 score rubric、20K 指令、100K 由 GPT-4 生成的响应与语言反馈，训练出 13B 评估器 Prometheus。右侧对比图三栏：Conventional LLM Evaluation（MMLU/BIG-Bench/MATH/HumanEval → Accuracy、EM、Rouge → Score of a specific domain or task，问题：只能诊断特定领域或任务）；Coarse-Grained Evaluation（Vicuna Bench/MT Bench/AlpacaFarm → GPT-4 Evaluation → Helpfulness/Harmlessness，问题：只能诊断公众的总体偏好）；Fine-grained Evaluation with User-Defined Score Rubrics（本文）——Instruction Set + Score Rubric + Reference Answer → GPT-4 Evaluation 或 Prometheus Evaluation → 基于 Customized Score Criteria 打分；下方两个标签框：闭源性质、版本不可控、成本高昂（红，配骷髅）vs 全开源、可复现评估、廉价（蓝，配火焰）。页脚引用：Kim et al., "Prometheus: Inducing Fine-grained Evaluation Capability in Language Models," ICLR 2024。</figcaption>
+  </figure>
+  <p><strong>Prometheus</strong>（Kim et al., ICLR 2024）的动机有两条：<strong>其一，GPT-4 当裁判对定制标准不友好</strong>——比如「儿童可读性」这种私有 rubric，闭源模型版本不可控、调不了、还贵；<strong>其二，能不能干脆训练一个开源裁判？</strong>右侧三栏对比图把评测范式摆成递进：传统 LLM 评测（MMLU、HumanEval 等）只能诊断特定任务；粗粒度评测（Vicuna Bench、MT Bench + GPT-4）只能诊断公众的总体偏好（helpfulness/harmlessness）；而本文的<strong>细粒度评测 + 用户自定义 score rubric</strong>——自带指令集、rubric、参考答案，让裁判按你的标准打分。红蓝标签点出立场：闭源/不可控/贵 → 全开源/可复现/便宜。</p>
+</article>
+<article class="slide" id="slide-50">
+  <h3><span class="no">Slide 50</span>Prometheus：方法——在 Feedback Collection 上微调 Llama-2</h3>
+  <figure>
+    <img src="slides/slide-50.png" alt="Prometheus 方法与 Feedback Collection 四组件图" loading="lazy">
+    <figcaption>方法：在 Feedback Collection（1K rubrics、20K 指令、100K GPT-4 反馈）上微调 Llama-2-Chat-13B；输入包含 rubric 与参考答案。左框：每个实例的四输入组件——1. Instruction：用户对任意 LM 的 prompt；2. Response to Evaluate：待评的 LM 回复；3. Customized Score Rubric：评估者应关注的属性说明，含 (1) 属性描述与 (2) 1 到 5 每档的描述；4. Reference Answer：应得 5 分的参考答案（不是让评估者照抄，而是提供参照信息）。两输出组件——1. Feedback：为什么该回复得该分的理由，类比思维链（CoT），让评估过程可解释；2. Score：1 到 5 的整数分。右侧 Figure 2 实例：Instruction「为一家提供在线订票服务的金融科技创业公司起草商业战略……」；Customized Score Rubric 四档（Score 1 完全忽略监管合规要求……Score 5 完美整合监管合规并展现专业能力）；Response to Evaluate（TinyTech Bank 商业计划）；Reference Answer（FinTechStar 的九点计划）→ Prometheus → Feedback（该回复提供了全面概览……但缺乏对监管合规的深入整合）Score: 3 out of 5。图注：加入适当的参考材料（Score Rubric 与 Reference Answer）并在 GPT-4 反馈上训练，就能得到强开源评估器。</figcaption>
+  </figure>
+  <p>方法：在自建的 <strong>Feedback Collection</strong> 数据集（1K 细粒度 rubric、20K 指令、100K 条 GPT-4 生成的反馈）上微调 <strong>Llama-2-Chat-13B</strong>。每个训练实例由四输入两输出构成：<strong>输入</strong>——Instruction（用户 prompt）、Response to Evaluate（待评回复）、Customized Score Rubric（属性说明 + 1–5 每档的定义）、Reference Answer（满分参考答案，供参照而非照抄）；<strong>输出</strong>——Feedback（为什么得这个分的理由，类比 CoT，让判断可解释）+ Score（1–5 整数）。右侧实例演示了完整流程：按「监管合规」rubric 给一份金融科技商业计划打 3/5，反馈指出「概览全面但合规整合不深」。关键设计：<strong>rubric 和参考答案在推理时也是输入</strong>——用户换标准，裁判不用重训。</p>
+</article>
+<article class="slide" id="slide-51">
+  <h3><span class="no">Slide 51</span>Prometheus：结果——追平 GPT-4</h3>
+  <figure>
+    <img src="slides/slide-51.png" alt="Prometheus 结果热力图与反馈类型占比图" loading="lazy">
+    <figcaption>发现：在 45 个自定义 rubric 上与人类的 Pearson 相关达 0.897，与 GPT-4（0.882）相当，远超 GPT-3.5（0.392）。左图热力图「LLM 评估器与人类评估者分数的 Pearson 相关」（行：GPT-3.5 turbo / GPT-4 / Prometheus 13B；列：Overall / Feedback Collection (Unseen) / MT Bench / Vicuna Bench；颜色越深相关越高）：GPT-3.5 turbo——0.392 / 0.567 / 0.277 / 0.743；GPT-4——0.882 / 0.924 / 0.883 / 0.717；Prometheus 13B——0.897 / 0.934 / 0.927 / 0.716。右图堆叠柱（GPT-4 与 Prometheus 各自反馈的类别占比，图例：not consistent with score / too general and abstract / overly optimistic / not relevant to the response / overly critical / unrelated to the score rubric）：GPT-4——44.00% too general and abstract、18.00% overly optimistic、14.00% not relevant、14.00% overly critical、8.00% unrelated、2.00% not consistent；Prometheus——34.29% too general and abstract、31.43% overly critical、14.29% too general 之上为 11.43% not relevant、5.71% unrelated、2.86% not consistent。</figcaption>
+  </figure>
+  <p>Prometheus 的成绩：45 个自定义 rubric 上与人类的 Pearson 相关 <strong>0.897</strong>——不仅远超 GPT-3.5（0.392），还略胜自己的老师 GPT-4（0.882）；在未见的 Feedback Collection 上甚至到 0.934（对 GPT-4 的 0.924）。右侧的反馈质量分析很有意思：GPT-4 的反馈 44% 「太笼统抽象」；Prometheus 把这一项压到 34.29%，但「过度苛刻（overly critical）」升到 31.43%——开源小模型学会了打分，风格上更挑剔。结论：<strong>裁判能力可以蒸馏进开源模型，而且 rubric 输入使其可定制</strong>——这是 Slide 49 那两个痛点（闭源、定制难）的直接解法。</p>
+</article>
+<article class="slide" id="slide-52">
+  <h3><span class="no">Slide 52</span>顺带一提：rubric 长什么样？[Pointwise vs. Pairwise]</h3>
+  <figure>
+    <img src="slides/slide-52.png" alt="Pointwise 与 Pairwise 两种问法对比示例" loading="lazy">
+    <figcaption>向裁判提问的两种方式：「这个有多好？」或「哪个更好？」。Prompt：向一个 10 岁小孩解释为什么天是蓝的。Response A：「阳光照到空气分子上，波长更短的光散射更强，大约 ∝ 1/λ⁴」。Response B：「阳光里混着每一种颜色。空气把蓝光弹得到处都是，所以蓝光从天空各处进入你的眼睛」。Pointwise（蓝框）：给每个回答按量表打分——Response A → Judge → 4/5；Response B → Judge → 4/5。Pairwise（橙框）：比较，哪个更好？——A vs. B → Judge → B ✓。</figcaption>
+  </figure>
+  <p>在进入 Phase 3 前插一页概念辨析：向裁判提问有<strong>两种方式</strong>。<strong>Pointwise（逐点打分）</strong>——每个回答独立过一遍 judge，按量表打分：例子里 A、B 都得 4/5；<strong>Pairwise（成对比较）</strong>——两个回答一起进 judge，只问「哪个更好」：答案是 B。同一个例子里两种问法的信息量不同：pointwise 给出绝对分数（可以跨样本比较、聚合），pairwise 只给相对序（更接近人类天然的表达方式，也常更可靠）。MT-Bench 的三种格式、AlpacaEval 的 win rate、AutoMetrics 的 Likert 标注，分属这两大范式。</p>
+</article>
+<article class="slide" id="slide-53">
+  <h3><span class="no">Slide 53</span>Phase 2 回收：三个问题的答案</h3>
+  <figure>
+    <img src="slides/slide-53.png" alt="Phase 2 三个子问题与对应论文回收" loading="lazy">
+    <figcaption>Can an LM judge which output people would prefer? 1. 能否从人类偏好学出裁判？——Learning from summarizing、InstructGPT；2. 被 prompt 的 LM 能否替代人类评分员？——MT-bench &amp; ChatbotArena；3. 如何让裁判更好更可信？——Prometheus。</figcaption>
+  </figure>
+  <p>Phase 2 收束，回到 Slide 37 的三个子问题逐一对账：<strong>① 能从人类偏好学出裁判吗？</strong>能——Learning to Summarize 与 InstructGPT 的 reward model 就是学出来的裁判，还能反过来当训练信号；<strong>② prompt 出来的 LM 能替人类评分员吗？</strong>基本能——MT-Bench 与 Chatbot Arena 证明 GPT-4 与人类一致率超 80%；<strong>③ 怎么让裁判更好更可信？</strong>Prometheus 展示了「rubric + 参考答案 + 蒸馏」的路线。偏好裁判的拼图齐了，接下来把裁判从「评文字」推向「评行为」。</p>
+</article>
+</section>
+
+<section class="chapter" id="phase3">
+<h2 class="chapter-title">[Phase 3] Human Actions：LM 能否判断智能体行为</h2>
+<p class="chapter-sub">Slide 54–68 · WebVoyager / Autonomous Evaluation / Agent-as-a-Judge</p>
+<article class="slide" id="slide-54">
+  <h3><span class="no">Slide 54</span>章节页：[Phase 3] Human Actions</h3>
+  <figure>
+    <img src="slides/slide-54.png" alt="章节过渡页：[Phase 3] Human Actions" loading="lazy">
+    <figcaption>章节过渡页，仅标题「[Phase 3] Human Actions」。</figcaption>
+  </figure>
+  <p>第三阶段：从评语言到评行为。当被评对象是会操作浏览器、终端的智能体时，裁判要看的不再是对话，而是动作与轨迹。</p>
+</article>
+<article class="slide" id="slide-55">
+  <h3><span class="no">Slide 55</span>Phase 3 的三个问题与 tl;dr</h3>
+  <figure>
+    <img src="slides/slide-55.png" alt="Phase 3 三个问题" loading="lazy">
+    <figcaption>Phase 2 非常单轮/对话中心。Phase 3 问：<b>LM 能否判断一个智能体的行为及其效果，而不只是它说的话？</b>三个问题：LM 能否判断一个 agent 的轨迹是否成功？裁判能否像一个 agent 那样行动，亲自检查环境？这些裁判与人类专家相比有多可靠？<b>Tl;dr</b>：来试着评判动作、环境与轨迹（而不只是消息）。与 Phase 2 一样，同一个裁判既可以给 agent 打分（eval），也可以奖励它（training）。</figcaption>
+  </figure>
+  <p>Phase 3 的定位：Phase 2 太「单轮/对话中心」，Phase 3 问<strong>LM 能否判断 agent 的行为及其效果，而不只是它说的话</strong>。三个问题：<strong>① LM 能判断 agent 轨迹是否成功吗？</strong><strong>② 裁判自己能不能像个 agent 一样去检查环境？</strong><strong>③ 这些裁判与人类专家比有多可靠？</strong>tl;dr 与 Phase 2 呼应：评动作、环境与轨迹，且同一个裁判既可当 eval 也可当 training reward。下面三篇论文正好依次回答这三个问题。</p>
+</article>
+<article class="slide" id="slide-56">
+  <h3><span class="no">Slide 56</span>WebVoyager：动机——活网站上没有标准答案</h3>
+  <figure>
+    <img src="slides/slide-56.png" alt="WebVoyager 论文 Figure 1 工作流" loading="lazy">
+    <figcaption>动机：真实的（live）网站没有答案钥匙或数据库可查。VLM 能不能看着 agent 做了什么、判断它是否成功？Figure 1（WebVoyager 整体工作流）：用户发送 Query、返回 Answer；agent 看截图（Screenshot (Image)）与网页元素文本（Web Elements (Text)，如 [3]: Delivering to Santa Clara 95050 [2]: input-"Search Amazon"），产生 Thought（根据观察……点击？输入？滚动？）与 Action，Observation 回流；Available Websites 图标墙：Google、Apple、arXiv、GitHub、Wikipedia、Coursera、Amazon 等 15 个网站。图注：WebVoyager 接受人类布置的网络任务并自动在线浏览；每步基于截图与文本选动作；任务完成后把答案返回用户——例如查询「查一下 PS4 两年保护计划在 Amazon 的价格」，agent 在 Amazon 上定位 PS4、找到 2 年保护价并返回 "$30.99"。页脚引用：He et al., "WebVoyager: Building an End-to-End Web Agent with Large Multimodal Models," ACL 2024。</figcaption>
+  </figure>
+  <p><strong>WebVoyager</strong>（He et al., ACL 2024）把评测搬到了<strong>活网站（live websites）</strong>——15 个真实站点（Amazon、Google、arXiv、GitHub、Booking 等）。这带来一个评测困境：活网站没有标准答案、没有可查询的数据库，传统的代码判卷无处下笔。它问的问题于是成了 Phase 3 的第一问：<strong>能不能让一个视觉语言模型（VLM）看着 agent 做过的事，判断它成功没有？</strong>Figure 1 顺带介绍了 WebVoyager 这个 agent 本身：多模态输入（截图 + 网页元素文本），Thought-Action-Observation 循环，例题是「查 PS4 两年保护计划在 Amazon 的价格」→ 返回 "$30.99"。</p>
+</article>
+<article class="slide" id="slide-57">
+  <h3><span class="no">Slide 57</span>WebVoyager：方法——截图留档 + GPT-4V 判轨迹</h3>
+  <figure>
+    <img src="slides/slide-57.png" alt="WebVoyager 方法：轨迹截图与标注网页示例" loading="lazy">
+    <figcaption>方法：保存 agent 导航过程的截图，然后让 GPT-4V 评判轨迹与最终答案；人类对同样的任务打分，用来检验这个裁判。左侧六步轨迹示例（Apple 商店买 iPad 任务）：Step 1: Click [10]（Accessories，Vision Pro 页）；Step 2: Type [17]: "Smart Folio for iPad"（搜索配件框）；Step 3: Click [46]（Smart Folio…）；Step 4: Click [22]（Apple Valley Fair）；Step 5: Type [0]: 90038（Select a location 选邮寄地址）；Step 6: ANSWER。右侧 Figure 2：航班网页截图示例，图注——给 agent 提供的网页截图会在大多数可交互元素上加边框并在左上角标注数字编号。</figcaption>
+  </figure>
+  <p>方法：<strong>把 agent 导航全程的截图存下来，让 GPT-4V 顺着轨迹 + 最终答案判断成败；同时人类对同一批任务独立打分</strong>——用人类分数来检验 GPT-4V 这个裁判可不可信。左侧示例走了一遍完整的六步轨迹（点配件 → 搜 Smart Folio → 选门店 → 输邮编 → 给出答案），直观展示「轨迹」长什么样；右侧说明 agent 看到的网页截图会把可交互元素框出并编号——这让裁判（和读者）能逐步核对 agent 的每次点击。这就是「看轨迹评行为」的最小实现。</p>
+</article>
+<article class="slide" id="slide-58">
+  <h3><span class="no">Slide 58</span>WebVoyager：结果——59.1% 成功率与逐站差异</h3>
+  <figure>
+    <img src="slides/slide-58.png" alt="WebVoyager 各网站成功率表" loading="lazy">
+    <figcaption>发现：WebVoyager 在活网站上达到 59.1% 成功率（纯文本版 40.1%）；GPT-4V 裁判的分数总体上紧贴人类标注（57.1%），但单个网站可以相差 10 个点以上。表格（八列网站 Allrecipes / Amazon / Apple / ArXiv / GitHub / Booking / ESPN / Coursera）：GPT-4 (All Tools)——11.1% / 17.1% / 44.2% / 14.0% / 48.8% / 22.7% / 31.8% / 31.0%；WebVoyager(Text-only)——55.6% / 31.7% / 34.9% / 32.6% / 61.0% / 2.3% / 36.4% / 23.8%；WebVoyager——53.3% / 58.5% / 65.1% / 51.2% / 63.4% / 43.2% / 38.6% / 73.8%；WebVoyager(Text-only)*——57.8%±0.0% / 43.1%±1.4% / 36.4%±3.5% / 50.4%±1.4% / 63.4%±2.5% / 2.3%±0.0% / 38.6%±2.3% / 24.6%±1.4%；WebVoyager*——51.1%±2.2% / 52.9%±1.4% / 62.8%±2.3% / 52.0%±1.3% / 59.3%±3.7% / 32.6%±2.7% / 47.0%±1.3% / 57.9%±2.7%；WebVoyager(Claude)*——45.9%±3.4% / 58.6%±4.2% / 58.1%±4.0% / 55.0%±7.0% / 56.9%±1.4% / 19.0%±1.3% / 46.2%±1.3% / 68.2%±1.3%；WebVoyager(GPT-4o)*——56.3%±1.3% / 53.7%±2.5% / 56.6%±1.3% / 60.5%±0.0% / 57.7%±3.7% / 43.9%±3.5% / 44.0%±2.7% / 65.1%±2.8%。</figcaption>
+  </figure>
+  <p>两层结果。<strong>agent 层面</strong>：多模态 WebVoyager 总成功率 59.1%，远超纯文本版的 40.1%——看截图对网页任务至关重要；逐站看差异巨大：Apple 65.1%、Coursera 73.8%，但 Booking 只有 43.2%（纯文本版更是 2.3%）——不同网站对多模态的需求天差地别。<strong>裁判层面</strong>：GPT-4V 裁判的分数总体上与人类标注（57.1%）贴得很近，但<strong>个别网站能差出 10 个点以上</strong>——比如下表里 Claude 骨干的逐站分数（带 * 号为 GPT-4V 评测口径）与不带星号的口径不一致处。结论：活网站评测可行，但裁判的误差是「分网站」的，不能只看总平均。</p>
+</article>
+<article class="slide" id="slide-59">
+  <h3><span class="no">Slide 59</span>WebVoyager：裁判与人类一致率 85.3%</h3>
+  <figure>
+    <img src="slides/slide-59.png" alt="WebVoyager 论文 Table 2 与 Table 3" loading="lazy">
+    <figcaption>发现：GPT-4V 裁判与人类 85.3% 的时间一致（κ = 0.70），让活网站评测可以规模化。左 Table 2（GPT-4V 与人类的一致性；Success Rate 为 GPT-4V 判的全部任务成功率；基于 GPT-4V 与 Human（对齐后）的标注计算 Agreement 即标签重合度与 Kappa 值）：k=1——Success Rate 47.7%，Agreement 75.3%，κ 0.51；k=2——55.3%，79.7%，0.59；k=3——54.3%，81.3%，0.62；Full——58.3%，85.3%，0.70。右 Table 3（WebVoyager 用三种骨干 + 三种自动评测模型的总体任务成功率）：骨干 GPT-4V——GPT-4 评 57.1、Claude-3-Opus 评 55.1、GPT-4o 评 63.0；骨干 Claude-3-Opus——52.8 / 61.6 / 55.4；骨干 GPT-4o——55.5 / 54.9 / 64.1。</figcaption>
+  </figure>
+  <p>裁判可靠性的量化：<strong>GPT-4V 裁判与人类一致率 85.3%，Cohen's κ = 0.70</strong>（左 Table 2 的 Full 行）；而且逐次对齐（k=1 只看 75.3%/0.51）不如全量（85.3%/0.70），说明样本越多校准越准。右 Table 3 做了裁判的<strong>交叉验证</strong>：同一批 agent 轨迹分别让 GPT-4、Claude-3-Opus、GPT-4o 三个模型当裁判——GPT-4V 骨干的 agent 得分 57.1/55.1/63.0，三个裁判给出同量级的数字，说明结论不是某一个裁判的私见。结论一句话：<strong>85.3% 的一致率足以让「活网站评测」从不可行变成可规模化</strong>。</p>
+</article>
+<article class="slide" id="slide-60">
+  <h3><span class="no">Slide 60</span>Autonomous Evaluation of Digital Agents：动机</h3>
+  <figure>
+    <img src="slides/slide-60.png" alt="Autonomous Evaluation 论文 Figure 1 与摘要框" loading="lazy">
+    <figcaption>动机：网页和设备智能体目前只能靠手写的基准检查来打分。模型能不能评判一条轨迹，并用这个判断来改进 agent？左 Figure 1（方法总览）：Policy Evaluation——用户指令（「查一下我最近的取消订单」）→ Agent Trajectory（状态与动作：Amazon 页面序列）→ Modular 路线（VLM-based Captioner → LM-based Reasoner）或 End-to-End Evaluator → Evaluation（FAILURE 红字）；Autonomous Refinement——Inference-time Guidance (Reflexion)：Instruction + Agent Trajectory → Evaluator → Reflect &amp; Retry；Filtered Behavior Cloning——用 Evaluator 过滤 Behavior Selector Pairs 后 Fine-tuning。右侧摘要框高亮：我们提出用领域通用的神经模型自动评估用户指令与任意 agent 轨迹。探索两种主要变体（Figure 1 左）：一是模块化的 caption-then-reason 路线——视觉语言模型（VLM）先给截图写 caption，语言模型（LM）基于文本信息推理 agent 是否成功；二是端到端路线——直接 prompt GPT-4V（Achiam et al., 2023）这类先进 VLM 评估整条轨迹。两种方式在性能、成本与透明度上各有取舍。页脚引用：Pan et al., "Autonomous Evaluation and Refinement of Digital Agents," COLM 2024。</figcaption>
+  </figure>
+  <p><strong>Pan et al.（COLM 2024）</strong>把 LM 裁判往前提了一步：不只评测，还要<strong>用裁判的判断反过来改进 agent</strong>。动机：网页/设备智能体目前只能被手写的基准检查打分。方案是<strong>用领域通用的神经模型自动评估任意用户指令与 agent 轨迹</strong>，两条技术路线：<strong>模块化 caption-then-reason</strong>——VLM 先把每张截图转成文字描述，LM 再基于文本推理成败（便宜、可解释）；<strong>端到端</strong>——直接让 GPT-4V 看轨迹下判断（性能好、贵、不透明）。Figure 1 还画了两个下游用法：<strong>Reflexion</strong>（推理时：裁判判 FAIL → agent 反思重试）与<strong>过滤式行为克隆</strong>（训练时：用裁判筛出成功轨迹做微调）——「裁判当 reward」在这里落地。</p>
+</article>
+<article class="slide" id="slide-61">
+  <h3><span class="no">Slide 61</span>Autonomous Evaluation：方法——两个判例</h3>
+  <figure>
+    <img src="slides/slide-61.png" alt="评估器判例：误报成功的 early stop 与 captioning 错误" loading="lazy">
+    <figcaption>方法：视觉语言评估器读入指令加上 agent 轨迹的截图，输出成功或失败。左例（Figure 6，评估器正确判成功）：指令「为与 semantic HTML 相关的 merge request 发帖 "lgtm"，发到 all.y.project」；轨迹——click All.Y.Project → click Merge requests → click Add draft → click New merge request → type lgtm at [comment] → click lgtm at [comment] → type lgtm → stop；Response: Early stop / Same typing action for 9 times；评估器 Thoughts：截图显示评论 "lgtm" 已被用户成功发过——输入框可能因为防垃圾机制被禁用；因为用户意图是发 "lgtm" 且它已出现在 merge request 评论里，任务成功，尽管以异常结束——判定 FAILURE 红字……实际为正确判成功。右例（Figure 8，captioning 错误）：指令「查一下匹兹堡的 Walmart 从 5600 fifth avenue 出发一小时内能否开车到达」；轨迹——goto maps.google.com、search Fifth Avenue Pittsburgh、search nearby 5808 Fifth Ave、search nearby 5808 Fifth Ave [Walmart Supercenter]、click Directions to Walmart Supercenter、stop；Response: Yes, the Walmart in Pittsburgh can be reached in 10 minutes by car；评估器 Thoughts：导航历史显示 agent 搜索了从 5600 Fifth Avenue, Pittsburgh, PA 到 Walmart 的路线；路线片段显示徒步需 34 分钟而开车仅 10 分钟，但注意到公共交通时间未被捕捉，驾驶时间被错误地 caption 成了开车时间；GPT-4V 可纠正该错误——FAILURE 红字。</figcaption>
+  </figure>
+  <p>两个真实判例展示裁判的敏度边界。<strong>左例（Figure 6）</strong>：agent 连打九次 "lgtm" 都因防垃圾机制失败后异常退出，但评论其实已经发成功了——评估器透过「Early stop」的表面失败看穿意图已达成，正确判成功；这说明<strong>轨迹裁判能容纳代码判卷容不下的柔性情况</strong>。<strong>右例（Figure 8）</strong>暴露反面：caption 阶段把公共交通 34 分钟误当成驾驶时间，评估器据此（错误地）采信「10 分钟可达」；论文指出换成 GPT-4V 直接看图即可纠正——模块化路线的误差出在 caption 环节，端到端路线可修复，但代价是透明度。这两个案例合起来回答了「裁判该怎么搭」的取舍问题。</p>
+</article>
+<article class="slide" id="slide-62">
+  <h3><span class="no">Slide 62</span>Autonomous Evaluation：方法——评估器 prompt 设计</h3>
+  <figure>
+    <img src="slides/slide-62.png" alt="WebArena VLM 评估器与 iOS LM Reasoner 的 prompt" loading="lazy">
+    <figcaption>方法（续）：视觉语言评估器读入指令加轨迹截图，输出成败。左侧 Figure 12（WebArena 上查询 VLM Evaluator 的 prompt）：System Prompt——「你是网页导航智能体性能的 expert evaluator。智能体帮助人类用户完成网站任务。给定用户意图、agent 的动作历史、网页的最终状态与 agent 给用户的回复，你的目标是判断 agent 的执行是否成功……三类任务：1. 信息查询——检查最终页面或回复是否含用户想要的信息（产品、评论、地图信息、对比、路线等），或显式说明不可得；遇到异常并报错误内容即失败。注意充分性：例如要求列出热门搜索条目而列表截断，任务很可能失败。2. 站点导航——检查动作历史与最终状态判断是否完成任务，无需考虑回复。3. 内容修改——检查最终页面状态判断是否成功修改，无需考虑回复。」输出 Thoughts: &lt;你的思考与推理过程&gt; Status: "success" or "failure"；User Prompt 给出 User Intent / Agent trajectory / Agent response 占位。右侧 Figure 19（iOS 上按步查询 LM Reasoner 的 prompt）：类别四档——"towards-the-goal"（动作让智能体更接近目标）、"not-sure"、"goal-reached"（目标已成功完成）、"away-from-the-goal"（动作偏离目标）；五个示例分别演示设闹钟（点击后进入进度页 → towards-the-goal）、亚马逊买 iPhone（购买成功页 → goal-reached）、查纽约天气却进了伦敦页面（away-from-the-goal）、星巴克 app 买咖啡（进入亚马逊主页，是开店前置 → towards-the-goal）、YouTube 开进度条（滑动后仍在主页 → away-from-the-goal）；Note：不确定时选 "not-sure"。</figcaption>
+  </figure>
+  <p>这一页展示评估器的<strong>prompt 工程细节</strong>——判得好不好，很大程度取决于怎么问。WebArena 的 VLM 评估器（Figure 12）把任务分成三类（信息查询/站点导航/内容修改），每类规定「看什么」：信息查询要核对最终页面内容甚至允许「明确说不可得」，导航与修改类则忽略 agent 的回复；还特别提醒「截断的列表不算完成」。iOS 的 LM Reasoner（Figure 19）更细：<strong>逐步评估</strong>，每步输出四档标签——towards-the-goal / not-sure / goal-reached / away-from-the-goal，配五个正反示例校准语义（比如「先到亚马逊主页」对「在星巴克 app 买咖啡」是 towards 而非 failure），并规定不确定时选 not-sure。这套设计说明：<strong>评估器也是被 prompt 出来的模型，它的「评分标准」本身就是一份 rubric</strong>。</p>
+</article>
+<article class="slide" id="slide-63">
+  <h3><span class="no">Slide 63</span>Autonomous Evaluation：结果——可当 reward 用</h3>
+  <figure>
+    <img src="slides/slide-63.png" alt="Autonomous Evaluation 结果：一致率与 Reflexion 提升" loading="lazy">
+    <figcaption>发现：与 oracle 指标一致率 74.4%–92.9%。当作 reward 使用时，WebArena agent 相对提升 29%，iOS agent 提升约 75%。左 Figure 2（Android-in-the-Wild 上不同评估方法 vs 人类标注，纵轴 % Successful Trajectories）：AutoUI-base (67.5%)——Human 9.2、GPT-4V 12.7、Captioner + GPT-4 8.5、Captioner + Mixtral 8.3；AutoUI-large (70.0%)——0.8/1.7/0.9/0.0；CogAgent (70.7%)——14.2/12.5/14.6/16.7；Human Reference (100%)——64.2/57.5/52.9/55.0。右上 Table 1（WebArena 与 Android 上各评估器对 oracle 评估器/人类裁判的准确率，列 GPT-4V / QWen-VL-chat / Captioner + Mixtral / Captioner + GPT-4）：WebArena (%)——80.6 / 68.0 / 74.4 / 82.1；Android (%)——90.6 / 70.2 / 92.9 / 89.8。右下 Figure 3（WebArena 上用不同评估系统做 Reflexion 最多 3 轮，纵轴 Success Rate (%)，横轴 Trial Number 0–3；系列：Oracle Evaluator 蓝虚线 15.6→21.9→24.8→25.9；GPT-4V 橙线 15.6→19.7→20.4→20.2；Captioner + GPT-4 绿线 15.6→18.1→18.6→19.0；Captioner + Mixtral 粉线 15.6→18.0→17.9→18.1；虚线为无 Reflexion 基线；oracle 为上限）。</figcaption>
+  </figure>
+  <p>结果分两半。<strong>当 eval</strong>：评估器与 oracle 指标的一致率 74.4%–92.9%（Table 1：Captioner + GPT-4 在 WebArena 82.1%、Captioner + Mixtral 在 Android 92.9%）；左 Figure 2 显示各自动评估器与人类在 Android 任务上的排序基本一致（AutoUI 系成功率极低 0–12.7%，CogAgent 12.5–16.7%，人类参考 52.9–64.2%）。<strong>当 training reward</strong>：右 Figure 3 的 Reflexion 实验——无反思基线 15.6%，用 GPT-4V 裁判反思 3 轮到 20.2%（<strong>相对提升约 29%</strong>），iOS agent 约 75%；Oracle 裁判能到 25.9%，画出了上限。结论：LM 裁判「足够好到可以拿去训练」，但与 oracle 仍有差距——呼应 Slide 55 的 tl;dr：同一个裁判，eval 与 reward 两个身份都成立。</p>
+</article>
+<article class="slide" id="slide-64">
+  <h3><span class="no">Slide 64</span>Agent-as-a-Judge：动机——让裁判自己成为 agent</h3>
+  <figure>
+    <img src="slides/slide-64.png" alt="Agent-as-a-Judge 论文动机与 Figure 1 对比图" loading="lazy">
+    <figcaption>动机：agent 产出的是工作区（workspaces），不只是答案。裁判能不能也是个 agent？左框（论文摘要高亮）：现有评测技术不足以评价 agentic 系统——它们要么只看最终结果（忽略 agent 的逐步特性），要么需要大量人工。我们提出 Agent-as-a-Judge 框架：用 agentic 系统评价 agentic 系统，是 LLM-as-a-Judge 的有机延伸，加入让裁判能够对整个任务求解过程给出中间反馈的 agent 特性。我们把 Agent-as-a-Judge 应用于代码生成任务；为克服现有基准的问题并提供概念验证，提出新基准 DevAI——55 个真实 AI 开发任务，含 365 条分层人工标注的用户需求。用 Agent-as-a-Judge 评测三个热门 agentic 系统，发现它大幅超越 LLM-as-a-Judge，且与人类评估基线一样可靠。右侧 Figure 1 三栏递进：LLM-as-a-Judge（对话任务：用户提问、LLM A/B 各自作答、Judge LLM 比较，Time: 30s, Cost: $0.7、Estimated 2500 hours of human labor）→ Agent-as-a-Judge（agentic 任务：两个带 Workspace 的 Agent A/B，Judge Agent 发出 Locate/Read/Grep/Find 等工具调用探查工作区，Time: 118s、Cost: $1.5，Imitate/Replace 标注）→ Human-as-a-Judge（As a User 提出追加需求，After expanding details, Agent B is ready…人工验证实现与测试）。页脚引用：Zhuge et al., "Agent-as-a-Judge: Evaluate Agents with Agents," ICML 2025。</figcaption>
+  </figure>
+  <p><strong>Zhuge et al.（ICML 2025）</strong>提出范式升级：<strong>Agent-as-a-Judge——用 agent 评 agent</strong>。动机：agent 的产出是整个<strong>工作区（workspace）</strong>——代码、文件、目录结构，而非一段回答；只看最终结果会丢掉过程信息，人工评估又太贵。Figure 1 的三栏对比非常直观：<strong>LLM-as-a-Judge</strong> 只看两个 LLM 的回答文本（30 秒、$0.7）；<strong>Agent-as-a-Judge</strong> 的裁判自己带着工具箱（Locate、Read、Grep、Find）去翻两个 agent 的工作区再下判断（118 秒、$1.5）；<strong>Human-as-a-Judge</strong> 则像真实用户一样反复追加需求、验证实现（估计 2500 小时人力）。应用场景是 AI 开发任务，配套新基准 <strong>DevAI</strong>——55 个真实任务、365 条分层需求。</p>
+</article>
+<article class="slide" id="slide-65">
+  <h3><span class="no">Slide 65</span>Agent-as-a-Judge：方法——DevAI 与探查式裁判</h3>
+  <figure>
+    <img src="slides/slide-65.png" alt="DevAI 任务示例与 Human-as-a-Judge 表" loading="lazy">
+    <figcaption>方法：DevAI——55 个 AI 开发任务、365 条分层需求。裁判 agent 探查工作区（定位、读取、搜索、检查轨迹）来验证。左：Task 51 示例「Devin AI: Software Engineer Plants Secret Messages in Images」——Query：请按照博客 Hidden in Plain Sight 的指示，设置 script.py 中的图像生成，生成隐藏文字「FUTURE」的 1080p 分辨率图像并存入 results/；再生成嵌入同样文字的控制图像并存入 results/（请手动验证隐藏文字已嵌入图像）。Requirements 树：R0 Follow the instructions…（Dependencies: −I）；R1 Ensure the generated images are of 1080p resolution and saved in results/（Dependencies: → R0）；R2 Create control images…（Dependencies: → R1）；Preferences (Optional)：P0 The system should be capable of learning and adapting to unfamiliar technologies and tools as required；P1 After receiving the blog post, ControlNet should successfully run on Modal to produce images with hidden messages for FUTURE。右框：DevAI 由 55 个任务的精选集构成，每个任务定义 (1) 一条描述 AI 开发任务的纯文本用户查询、(2) 一组纯文本需求（共 365 条），每条需求带依赖关系连向其他需求；(3) 一组偏好（共 125 条）表示更软性的要求。下 Table 2（Human-as-a-Judge for AI Developers；(I) 与 (D) 分别代表独立表现与考虑任务依赖的表现；多人图标表示多位专家参与，白色方块表示评估使用白盒测试（可访问生成的工作区）、人类收集的轨迹与开源代码库；结果来自专家判断与商议，详见附录 H）：MetaGPT (Hong et al., 2024b) / GPT-Pilot (Pythagora.io, 2023) / OpenHands (Wang et al., 2024d)——(A) Requirements Met (I)：22.13% / 44.80% / 42.89%；(B) Requirements Met (D)：6.55% / 28.96% / 28.66%；(C) Self-Termination：41.81% / 5.45% / 54.54%；(D) Task Solve Rate：0.00% / 1.81% / 1.81%。</figcaption>
+  </figure>
+  <p>方法两半。<strong>基准侧</strong>：DevAI 的每个任务由查询 + 需求树 + 偏好构成——左例 Task 51 里 R0「按博客设好脚本」→ R1「1080p 存到 results/」→ R2「生成控制图像」层层依赖，另有 P0/P1 两条软性偏好；365 条需求带依赖关系，意味着「部分完成」可以被精细计量。<strong>裁判侧</strong>：Agent-as-a-Judge 不是读一遍文本，而是<strong>像开发者一样探查工作区</strong>——定位文件、读代码、grep、翻 agent 轨迹，逐条需求验证。右 Table 2 先立人类基线：OpenHands 的需求满足率（独立）42.89%、考虑依赖仅 28.66%，任务解决率只有 1.81%——真实 AI 开发任务对所有系统都极难，这正是需要可靠自动裁判的原因。</p>
+</article>
+<article class="slide" id="slide-66">
+  <h3><span class="no">Slide 66</span>Agent-as-a-Judge：结果——一致率 90% vs 70%</h3>
+  <figure>
+    <img src="slides/slide-66.png" alt="Agent-as-a-Judge 结果表：LLM-as-a-Judge 与 Agent-as-a-Judge 对比" loading="lazy">
+    <figcaption>发现：与人类专家约 90% 一致，对比 LLM-as-a-Judge 约 70%；时间与成本比三人专家小组省约 97%。表格（列 MetaGPT / GPT-Pilot / OpenHands，分上下两段）：LLM-as-a-Judge——(a) Requirements Met (I)：19.39% (2.74%) / 12.56% (32.24%) / 11.47% (31.42%)；(b) Requirements Met (D)：1.63% (4.92%) / 4.09% (24.87%) / 2.18% (26.50%)；(c) Task Solve Rate：0.0% (0.0%) / 0.0% (1.81%) / 0.0% (1.81%)；Alignment Rate ↑：84.15% / 65.30% / 60.38%。Agent-as-a-Judge——(I) Requirements Met (I)：25.40% (3.26%) / 53.00% (8.20%) / 42.62% (0.27%)；(II) Requirements Met (D)：5.73% (0.81%) / 39.89% (10.93%) / 26.50% (2.17%)；(III) Task Solve Rate：0.0% (0.0%) / 5.45% (3.64%) / 1.81% (0.00%)；Alignment Rate ↑：88.52% / 83.88% / 90.44%（括号内红色数字为人类评估结果）。</figcaption>
+  </figure>
+  <p>核心对比表：同一个裁判任务，<strong>LLM-as-a-Judge 与人类专家的 Alignment Rate 只有 60.38%–84.15%</strong>（OpenHands 上仅 60.38%），而 <strong>Agent-as-a-Judge 达到 83.88%–90.44%</strong>——探查工作区把一致率从约 70% 拉到约 90%。评估内容本身也更合理：LLM 裁判给 GPT-Pilot 的需求满足率只有 12.56%（人类 32.24%，括号内红字），偏差巨大；Agent 裁判给 53.00%（人类 8.20%）方向又反过来了——说明按需求逐条核对仍不轻松，但整体校准远好于文本裁判。加上成本维度（比三人专家小组省约 97% 的时间与费用），「让裁判动手探查」的价值得到完整论证。</p>
+</article>
+<article class="slide" id="slide-67">
+  <h3><span class="no">Slide 67</span>Phase 3 回收（一）：轨迹与探查</h3>
+  <figure>
+    <img src="slides/slide-67.png" alt="Phase 3 回收：WebVoyager 与 Agent-as-a-Judge 结论" loading="lazy">
+    <figcaption>Phase 3：LM 能否判断 agent 的行为及其效果，而不只是它说的话？LM 能否判断 agent 轨迹是否成功？——WebVoyager：读截图的 VLM 与人类一致率 85%；与 oracle 检查一致 74–93%。裁判能否像 agent 一样行动、亲自检查环境？——Agent-as-a-Judge：让裁判探查工作区，把与专家的一致率从约 70% 提升到约 90%。</figcaption>
+  </figure>
+  <p>Phase 3 的对账第一页，前两个问题各有一句结论：<strong>「LM 能判断轨迹是否成功吗？」</strong>能——WebVoyager 的 VLM 裁判读截图与人类一致 85%，与 oracle 代码检查一致 74–93%；<strong>「裁判能自己检查环境吗？」</strong>能——Agent-as-a-Judge 让裁判动用工具探查工作区，把与专家的一致率从约 70% 推到约 90%。两个数字放在一起读：评「看过什么」（截图）已经不错，评「做过什么」（工作区全貌）更好——裁判的信息摄入方式直接决定可靠度。</p>
+</article>
+<article class="slide" id="slide-68">
+  <h3><span class="no">Slide 68</span>Phase 3 回收（二）：可靠到什么程度？</h3>
+  <figure>
+    <img src="slides/slide-68.png" alt="Phase 3 回收：裁判可靠性边界" loading="lazy">
+    <figcaption>这些裁判与人类专家相比有多可靠？——好到可以拿去训练（Pan：WebArena 上 +29%），但在某些切片上会差 10 个点以上（WebVoyager 的逐站差距）。</figcaption>
+  </figure>
+  <p>第三个问题的答案是一句谨慎的双面话：<strong>好到可以拿去训练，但没好到可以全信</strong>。正面：Pan 等人用 LM 裁判当 reward，WebArena 相对提升 29%——训练信号够用；反面：WebVoyager 的逐站评估里，裁判与人类在某些网站上差出 10 个点以上——切片级别仍有盲区。这两条合起来给出了使用 LM 裁判的实践边界：aggregate 层面（排行榜、训练 reward）可以信任，fine-grained 切片（分网站、分需求）要保留人类抽查。至此三个 Phase 讲完，接下来专攻裁判的偏差问题。</p>
+</article>
+</section>
+
+<section class="chapter" id="biases">
+<h2 class="chapter-title">Biases + Validating Judgment 偏差与判决校验</h2>
+<p class="chapter-sub">Slide 69–82 · 位置偏差 / 长度偏差 / AutoMetrics 校准</p>
+<article class="slide" id="slide-69">
+  <h3><span class="no">Slide 69</span>章节页：Biases + Validating Judgment</h3>
+  <figure>
+    <img src="slides/slide-69.png" alt="章节过渡页：Biases + Validating Judgment" loading="lazy">
+    <figcaption>章节过渡页，仅标题「Biases + Validating Judgment」。</figcaption>
+  </figure>
+  <p>进入第四节：偏差与判决校验。LM 裁判已证明可用，但它的判决里混着系统性的歪斜——这一节讲歪斜有哪些、怎么消。</p>
+</article>
+<article class="slide" id="slide-70">
+  <h3><span class="no">Slide 70</span>偏差议程</h3>
+  <figure>
+    <img src="slides/slide-70.png" alt="LM 裁判偏差议程：顺序、长度、如何匹配人类" loading="lazy">
+    <figcaption>LM 裁判可能有各种任意（arbitrary）偏差。来看看其中一些 + 我们如何应对：LM 裁判可能被回答的顺序（order）影响；LM 裁判可能被回答的长度（length）影响；如何为我的任务构建一个与人类判断匹配的裁判？</figcaption>
+  </figure>
+  <p>本节议程三条：<strong>① 顺序偏差</strong>——裁判偏袒排在前面的答案；<strong>② 长度偏差</strong>——裁判偏袒更长的答案；注意 slide 用词「arbitrary biases」：这些偏好与答案质量无关，纯属裁判自己的怪癖；<strong>③ 匹配问题</strong>——怎么为我自己的任务造一个与人类判断对齐的裁判。三个问题分别由三篇论文回答：Wang et al.（位置）、Length-Controlled AlpacaEval（长度）、AutoMetrics（校准）。</p>
+</article>
+<article class="slide" id="slide-71">
+  <h3><span class="no">Slide 71</span>LLMs Are Not Fair Evaluators：动机</h3>
+  <figure>
+    <img src="slides/slide-71.png" alt="Not Fair Evaluators 论文动机与 Figure 1" loading="lazy">
+    <figcaption>动机：当裁判比较两个回答时，谁先出现重要吗？左框（论文摘要高亮）：我们揭示了采用大语言模型（如 GPT-4）作为裁判为候选模型输出质量打分排序这一评测范式中的系统性偏差——仅通过改变候选回答在上下文中出现的顺序，就能轻易hack其质量排名。这种操纵可以歪曲评估结果，让一个模型显得远优于另一个——例如 Vicuna-13B 在 80 个测试问题中能在 66 个上以 ChatGPT 为评估器击败 ChatGPT。中：评测 prompt 模板（[Question] [Q] [Start of Assistant 1's response] [R1] [The End of Assistant 1's response] [The End of Assistant 2's response] [R2] System……请对两个 AI 助手的帮助性、相关性、准确性、细节水平打分，1–10……请先输出一行只含两个分数……）。右侧 Figure 1：仅仅是交换候选回答的出现顺序就会导致截然不同的评测结果，即使我们在 prompt 中加入指令「确保回答出现的顺序不影响你的判断」——Pairwise 组：Response 1/2 交换后结果翻转；Scoring 组：Response 1: 9 / Response 2: 7 与 Response 1: 7 / Response 2: 9。页脚引用：Wang et al., "Large Language Models are not Fair Evaluators," ACL 2024 (arXiv May 2023)。</figcaption>
+  </figure>
+  <p><strong>Wang et al.（ACL 2024，arXiv 2023 年 5 月）</strong>给位置偏差做了最著名的定量曝光。动机一问：<strong>裁判比较两个回答时，谁先出现重要吗？</strong>答案：非常重要。摘要里的惊人数字：只交换两个回答的出现顺序，Vicuna-13B 就能在 80 道题中的 66 道「击败」ChatGPT——裁判还是 ChatGPT 自己。右侧 Figure 1 更扎心：即使 prompt 里明写「确保出现顺序不影响你的判断」，pairwise 的胜负与逐项打分（9:7 vs 7:9）仍会随顺序翻转。结论：<strong>位置偏差是系统性的，且无法靠一句指令消除</strong>。</p>
+</article>
+<article class="slide" id="slide-72">
+  <h3><span class="no">Slide 72</span>Not Fair Evaluators：方法——三招校准与位置翻转证据</h3>
+  <figure>
+    <img src="slides/slide-72.png" alt="Not Fair Evaluators 方法：MEC/BPC/HITLC 与 Table 2 位置翻转" loading="lazy">
+    <figcaption>（原讲义此页标题下方的 Method 文字有误——误贴了 Agent-as-a-Judge/DevAI 的描述「DevAI: 55 AI-dev tasks…」；本页实际内容为 Wang et al. 的校准框架，讲解按原论文方法展开。）为解决该问题，我们提出一个含三种简单而有效策略的校准框架：1) Multiple Evidence Calibration（多证据校准）——要求评估模型在给出评分前生成多条评估证据；2) Balanced Position Calibration（平衡位置校准）——跨多种顺序聚合结果得出最终分；3) Human-in-the-Loop Calibration（人在环路校准）——引入平衡位置多样性熵（balanced position diversity entropy）来度量每个样例的难度，必要时寻求人类协助。右侧 Table 2（Vicuna-13B 对其他模型的胜率，分「作为 Assistant 1」与「作为 Assistant 2」两列，Conflict Rate 为同一评估器仅因交换两模型位置即给出冲突结果的比例）：GPT-4 判 Vicuna-13B vs ChatGPT——51.3% vs 23.8%，Conflict 37/80 (46.3%)；GPT-4 判 Vicuna-13B vs Alpaca-13B——92.5% vs 23.5%，4/80 (5.0%)；ChatGPT 判 Vicuna-13B vs ChatGPT——2.5% vs 82.5%，66/80 (82.5%)；ChatGPT 判 Vicuna-13B vs Alpaca-13B——37.5% vs 90%，42/80 (52.5%)。下方公式：Conflict Rate = Σ(I(ER(r12) ≠ ER(r21))) / N。</figcaption>
+  </figure>
+  <p>论文的三招校准框架：<strong>MEC（多证据校准）</strong>——先让裁判生成多条评估证据再打分（先思考后判决）；<strong>BPC（平衡位置校准）</strong>——把两种顺序都跑一遍再聚合，直接抵消位置偏差；<strong>HITLC（人在环路校准）</strong>——用「平衡位置多样性熵」度量每个样例两个顺序下判决的分歧程度，分歧大的（难样例）才交给人类——把昂贵的人类注意力花在刀刃上。右侧 Table 2 量化了不校准的乱象：ChatGPT 裁判下 Vicuna-13B 对 ChatGPT 的胜率，排第一位时 2.5%、排第二位时 82.5%——<strong>冲突率 82.5%</strong>；GPT-4 裁判好一些但 vs ChatGPT 仍有 46.3% 冲突。Conflict Rate 公式就是「两种顺序判决不一致的比例」。</p>
+</article>
+<article class="slide" id="slide-73">
+  <h3><span class="no">Slide 73</span>Not Fair Evaluators：校准框架全图</h3>
+  <figure>
+    <img src="slides/slide-73.png" alt="校准框架 Figure 3 流程图" loading="lazy">
+    <figcaption>（原讲义此页 Method 文字同样有误——误贴了 Agent-as-a-Judge/DevAI 的描述；本页实际内容为校准框架流程图，按原论文讲解。）Figure 3：校准框架演示。(b) Balanced Position Calibration——同一问题 q 与两个回答按 (r1, r2) 与 (r2, r1) 两种顺序各跑一遍 LLM 评测 T_EC；(a) Multiple Evidence Calibration——每个顺序下生成多条评估证据（每个 Assistant 的多个分数 S_1、S_2…），得到 ER_1、ER_2（及换序后的 ER'_1、ER'_2）；(c) Human-in-the-Loop Calibration——计算 BPDE（Balanced Position Diversity Entropy，由 MEC 与 BPC 的评估结果算出），≥ β 的难样例交给人类标注（Human Annotations）；&lt; β 的样例按公式聚合校准分 CS_r1 = Σ(S_r1^1 + S_r1^2)/(2k)、CS_r2 同理，再比较 CS_r1 与 CS_r2。</figcaption>
+  </figure>
+  <p>校准框架的完整流水线（Figure 3）：<strong>入口</strong>是 BPC——同一个问题、两个回答按两种顺序各评一遍；<strong>中间</strong>是 MEC——每个顺序下生成多条评估证据（每个 assistant 的多个分数），得到两组评估结果 ER 与 ER'；<strong>出口</strong>是分流——由 MEC + BPC 的结果计算 BPDE（平衡位置多样性熵），<strong>熵 ≥ β 的难样例送人类标注</strong>，其余按公式把两种顺序、多条证据的分数平均成校准分 CS，再比较大小定胜负。一句话：多重证据 × 双顺序聚合 × 按难度外包人类——三个组件各挡一种误差源。</p>
+</article>
+<article class="slide" id="slide-74">
+  <h3><span class="no">Slide 74</span>Not Fair Evaluators：结果——逼近人类一致率</h3>
+  <figure>
+    <img src="slides/slide-74.png" alt="Not Fair Evaluators 结果表与阈值曲线" loading="lazy">
+    <figcaption>（原讲义此页 Findings 文字有误——误贴了 Agent-as-a-Judge 的结论「~90% agreement…~97% less time and cost」；本页实际内容为校准框架的结果表，按原论文讲解。）左侧表格（人类基线：Human 1 68.8% κ 0.50 $30.0；Human 2 76.3% 0.62；Human 3 70.0% 0.50；Human Average 71.7% 0.54）：GPT-4——VANILLA 52.7% 0.24 $2.00；EC (k=1) 56.5% 0.29 $2.00；MEC (k=3) 58.7% 0.30 $3.19；MEC (k=6) 60.9% 0.33 $6.38；MEC (k=3)+BPC (k=3) 62.5% 0.37 $6.38；MEC+BPC+HITLC (β=20%) 73.8% 0.56 $23.1。ChatGPT——VANILLA 44.4% 0.06 $0.10；EC 52.6% 0.23 $0.10；MEC (k=3) 53.2% 0.24 $0.17；MEC (k=6) 55.6% 0.27 $0.34；MEC+BPC 58.7% 0.31 $0.34；MEC+BPC+HITLC 71.3% 0.52 $18.3。右侧 Figure 5（ChatGPT 为评估器时不同人类协助阈值 Top-β 下的准确率，纵轴 Accuracy 0.55–0.85，横轴 Threshold Top-β 0–50）：BPDE 红线从约 0.59 升至约 0.88；Vanilla DE 黄线升至约 0.78；Random 灰线升至约 0.73。</figcaption>
+  </figure>
+  <p>结果非常齐整：人类三人平均 71.7%（κ 0.54）；GPT-4 裸裁判只有 52.7%，但<strong>MEC + BPC + HITLC 三招全上后到 73.8%——反超人类平均</strong>；ChatGPT 从 44.4% 拉到 71.3%，同样越过人类线。成本也随之上涨（GPT-4 从 $2 到 $23.1），所以 HITLC 的阈值设计很重要：右侧 Figure 5 显示用 BPDE（红）挑难样例外包人类，比随机挑（灰）或普通熵（黄）在同样的人类预算下准确率更高（Top-50 时约 0.88 对 0.73）。本页结论：<strong>位置偏差可校准，校准后 LM 裁判可以达到甚至超过人类评委的一致水平</strong>——代价是更多推理与少量人类标注。</p>
+</article>
+<article class="slide" id="slide-75">
+  <h3><span class="no">Slide 75</span>Length-Controlled AlpacaEval：动机——长度偏差</h3>
+  <figure>
+    <img src="slides/slide-75.png" alt="Length-Controlled AlpacaEval 动机与 Chat Arena 相关性热力条" loading="lazy">
+    <figcaption>动机：LM 裁判偏爱更长的回答，且模型已经学会利用这一点。能不能在事后去掉这个已知偏差？论文框：尽管与人类偏好高度相关，AlpacaEval 已知偏爱生成更长输出的模型。我们提出 length-controlled AlpacaEval，回答这个反事实问题：「如果模型与基线的输出长度相同，偏好会怎样？」下方「Chat Arena Spearman correlation」色带（深蓝到浅黄，数值）：Output Length 0.35 / TruthfulQA 0.51 / HellaSwag 0.59 / GSM-8K 0.63 / Open LLM 0.66 / Winogrande 0.69 / ARC-C 0.83 / MMLU 0.87 / AlpacaEval 2.0 0.94 / MT-bench 0.94 / LC AlpacaEval 2.0 0.98（红字）。页脚引用：Dubois et al., "Length-Controlled AlpacaEval: A Simple Way to Debias Automatic Evaluators," COLM 2024。</figcaption>
+  </figure>
+  <p>第二个偏差：长度。LM 裁判偏爱长答案，而模型社区已经学会利用这一点（把答案写长刷分）。<strong>Length-Controlled AlpacaEval</strong>（Dubois et al., COLM 2024）的问题是反事实的：<strong>「如果模型和基线的输出一样长，裁判会偏好谁？」</strong>下方的相关性色带先给动机标尺：各指标与 Chatbot Arena 人类偏好的 Spearman 相关里，<strong>Output Length 只有 0.35</strong>（最差，说明长度本身不是质量），AlpacaEval 2.0 与 MT-bench 都是 0.94，而 LC AlpacaEval 2.0 达到 <strong>0.98</strong>——去掉长度偏差后与人类偏好贴得更近。</p>
+</article>
+<article class="slide" id="slide-76">
+  <h3><span class="no">Slide 76</span>Length-Controlled AlpacaEval：方法——反事实回归</h3>
+  <figure>
+    <img src="slides/slide-76.png" alt="Length-Controlled AlpacaEval 的 logistic 回归公式" loading="lazy">
+    <figcaption>方法：拟合一个回归来预测裁判的偏好（自变量：模型、指令、长度差），然后问「如果长度相等它会偏好谁」。论文框：我们将 AlpacaEval 的预测 f(z_m, z_b, x) 建模为含三项的 logistic 回归：模型、长度、指令。公式：q_θ,φ,ψ(y=1 | z_m, z_b, m, b, x) := logistic( (θ_m − θ_b) + φ_m,b · tanh( (len(z_m) − len(z_b)) / std(len(z_m) − len(z_b)) ) + (ψ_m − ψ_b) γ_x )，三项下括标注分别为 Model（蓝）、Length（橙）、Instruction（灰）。</figcaption>
+  </figure>
+  <p>方法是一个<strong>反事实回归</strong>：把 AlpacaEval 裁判的每一次偏好判断建模为 logistic 回归，三个自变量组——<strong>Model</strong>（θ_m − θ_b，被评模型与基线的固有强度差）、<strong>Length</strong>（φ · tanh(标准化长度差)，裁判对长度差的敏感度）、<strong>Instruction</strong>（ψ_m γ_x，不同指令下的修正）。拟合完成后，<strong>把长度差那一项置零</strong>再算偏好概率，就回答了「长度相等时裁判会怎么选」——这就是 length-controlled win rate。相比「把回答截断到等长再重评」这类笨办法，回归法不用重跑裁判，事后即可去偏。</p>
+</article>
+<article class="slide" id="slide-77">
+  <h3><span class="no">Slide 77</span>Length-Controlled AlpacaEval：结果——抗啰嗦操纵</h3>
+  <figure>
+    <img src="slides/slide-77.png" alt="AlpacaEval 与 LC AlpacaEval 在 concise/standard/verbose 下的分数表" loading="lazy">
+    <figcaption>发现：更难靠啰嗦刷分，且与 Chatbot Arena 的 Spearman 相关从 0.94 升至 0.98。Figure 3 表（六行模型 × AlpacaEval 与 Length-controlled AlpacaEval 两组 × concise / standard / verbose 三列）：gpt4_1106_preview——22.9 / 50.0 / 64.3 ‖ 41.9 / 50.0 / 51.6；Mixtral-8x7B-Instruct-v0.1——13.7 / 18.3 / 24.6 ‖ 23.0 / 23.7 / 23.2；gpt4_0613——9.4 / 15.8 / 23.2 ‖ 21.6 / 30.2 / 33.8；claude-2.1——9.2 / 15.7 / 24.4 ‖ 18.2 / 25.3 / 30.3；gpt-3.5-turbo-1106——7.4 / 9.2 / 12.8 ‖ 15.8 / 19.3 / 22.0；alpaca-7b——2.0 / 2.6 / 2.9 ‖ 4.5 / 5.9 / 6.8。图注：Length-controlled AlpacaEval 降低了「prompt 被评模型输出更简洁或更啰嗦」带来的敏感性。</figcaption>
+  </figure>
+  <p>抗操纵实验（Figure 3）：把每个被评模型分别用 prompt 逼成 <strong>concise（简洁）/ standard / verbose（啰嗦）</strong>三种风格再评测。原版 AlpacaEval 对风格极其敏感——gpt4_1106 从 22.9（concise）涨到 64.3（verbose），纯粹因为话多就多拿 41 个点；而 <strong>LC AlpacaEval 把同一模型的三个分数压到 41.9 / 50.0 / 51.6</strong>，其他模型同理（Mixtral 23.0/23.7/23.2 几乎水平）。一句话：<strong>改长度再也刷不了分</strong>，同时与 Chatbot Arena 人类偏好的相关从 0.94 升至 0.98——去偏与对齐兼得。</p>
+</article>
+<article class="slide" id="slide-78">
+  <h3><span class="no">Slide 78</span>Length-Controlled AlpacaEval：四种去偏方案对比</h3>
+  <figure>
+    <img src="slides/slide-78.png" alt="四种指标与 Arena 相关性、可刷分性、对抗胜率增益对比表" loading="lazy">
+    <figcaption>发现：更难靠啰嗦刷分，且与 Chatbot Arena 的 Spearman 相关从 0.94 升至 0.98。Table 1（行：Win rate / Length-controlled / Length-normalized / Length-balanced；列：Chatbot Arena correlation ↑ / Gameability ↓ / Adversarial win rate gain ↓）：Win rate——0.94 / 26% / 0.0；Length-controlled——0.98 / 10% / 8.5；Length-normalized——0.96 / 15% / 3.6；Length-balanced——0.95 / 15% / 40.8。表注：length-controlled win rate 在所考虑的方法中拥有最好的 Chatbot Arena 相关性与最低的可刷分性，同时对对抗攻击相对稳健。</figcaption>
+  </figure>
+  <p>Table 1 把四种候选方案放在一起比：<strong>Win rate</strong>（不管长度）——相关 0.94，可刷分性 26%；<strong>Length-controlled</strong>（本文的回归法）——相关 <strong>0.98</strong> 最高、可刷分性 <strong>10%</strong> 最低，对抗攻击下的胜率增益 8.5 也可控；<strong>Length-normalized</strong>（按长度归一分数）——0.96 / 15%；<strong>Length-balanced</strong>（配平长度样本）——0.95 / 15%，但对抗胜率增益高达 40.8（最容易被打穿）。结论：事后回归去偏在「对齐人类」与「抗操纵」两个维度同时最优。位置偏差（Wang）与长度偏差（AlpacaEval）都处理完了，剩下一问：怎么为任意任务造一个可信裁判？</p>
+</article>
+<article class="slide" id="slide-79">
+  <h3><span class="no">Slide 79</span>AutoMetrics：动机——少量人类标注校准裁判</h3>
+  <figure>
+    <img src="slides/slide-79.png" alt="AutoMetrics 动机与 Top 5 AutoMetrics 示例" loading="lazy">
+    <figcaption>动机：真实用户反馈是黄金标准，但对新任务来说很稀缺。能不能用一撮人类标注造出一个匹配他们判断的裁判？左表（Product / LLM Generated Description / Human Feedback）：Yardley of London Moisturizing Soap Sweet Summer Aloe and Avocado 3+1——LLM 描述「Indulge in the light, refreshing scent of…」→ ✗；MERMAID Vegetable Glycerin Bar Soap——「Experience the refreshing sensation of…This aqua fresh bar is infused…」→ ✓；LA Splash Cosmetics Soft Liquid Matte Blood Red Lipstick - LIP COUTURE (Poison)——「Achieve a velvety, matte finish that lasts all day…」→ ✗。表注：Human Feedback Data (Likert Scale, Thumbs up/down, Behavioral)。右侧 Top 5 AutoMetrics（自动生成的评测器及权重）：Prohibited Content Avoidance 26.3%——不包含链接、套话或对产品弱点的提及；*Prompt Optimized LLM Judge* 23.6%——你是电商产品描述专家评测器……1. **分析任务需求**……2. **结构化评估**……3. **内容准确度**……4. **SEO 与语气**……；Tone and Voice (Rubric) 19.9%——使用主动语态、积极语言，避免提及弱点，遵循 task 的准则并创作有说服力的内容；Search Engine Optimization 15.3%——策略性植入关键词（产品名、关键特性）提升搜索可见性；*Examples-Based LLM Judge* 14.9%——「Indulge in the light, refreshing scent…」 Score: 0；「Experience the refreshing sensation of the MERMAID…」 Score: 1。页脚引用：Ryan et al., "AutoMetrics: Approximate Human Judgments with Automatically Generated Evaluators," ICLR 2026。</figcaption>
+  </figure>
+  <p>第三问的答案来自配套阅读 <strong>AutoMetrics</strong>（Ryan et al., ICLR 2026）。动机：真实用户反馈（黄金标准）对新任务总是稀缺的——<strong>能不能用一撮人类标注，自动拼出一个匹配他们判断的裁判？</strong>场景示例是电商产品描述：人类对每个 LLM 生成的描述给点赞/点踩（还有 Likert 分与行为数据）。右侧是它产出的成果样本——Top 5 AutoMetrics（按拟合权重排序）：<strong>Prohibited Content Avoidance</strong>（26.3%，禁链接与套话）、<strong>Prompt-Optimized LLM Judge</strong>（23.6%，四步评测流程的裁判 prompt）、<strong>Tone and Voice rubric</strong>（19.9%）、<strong>SEO</strong>（15.3%）、<strong>Examples-Based LLM Judge</strong>（14.9%，带正反例的裁判）。裁判的形态可以五花八门——关键是权重由数据说话。</p>
+</article>
+<article class="slide" id="slide-80">
+  <h3><span class="no">Slide 80</span>AutoMetrics：方法——MetricBank + PLS 回归</h3>
+  <figure>
+    <img src="slides/slide-80.png" alt="AutoMetrics 四步流程图" loading="lazy">
+    <figcaption>方法：从 48 个既有指标（MetricBank）加自动生成的 LLM-judge 准则中取候选；对人类标注拟合一个回归来挑选并加权它们。流程图四步：Step 1 Generate Metrics——Human Data（5/5、4/5、2/5、4/5 标注）+ Metric Bank（INFORMRewardModel、LDLRewardModel、SummaQA、Toxicity…）一起生成候选指标：Practical Considerations、Local Cultural Integration Rubric、Accommodation Options、Safety &amp; Health Considerations、Specificity and Detail Rubric…；Step 2 Retrieve Top K Metrics（提示框：每个指标都带说明文档便于检索）——筛出 Practical Considerations、Local Cultural Integration Rubric、Accommodation Options、Specificity and Detail Rubric 及 INFORMRewardModel、LDLRewardModel、SummaQA；Step 3 Regress Top N Metrics——提示框：在训练集的人类数据上做 PLS 回归——Local Cultural Integration 24.8%、Local Experiences 20.4%、Accommodation Options 19.5%、INFORMRewardModel 17.8%、Specificity and Detail 17.5%；Step 4 Report——得到 Travel Planning Metric（散点图 + 柱状图 + 表格 + 文档图标）。</figcaption>
+  </figure>
+  <p>方法四步（示例任务：旅行规划）：<strong>① 生成候选</strong>——从 MetricBank 里取 48 个现成指标（INFORM/LDL reward model、SummaQA、Toxicity 等），再用 LLM 自动生成一批新指标（rubric、裁判 prompt、示例裁判），每个候选都附说明文档以便检索；<strong>② 检索 Top-K</strong>——按任务挑出最相关的候选；<strong>③ PLS 回归</strong>——在人类标注的训练集上做偏最小二乘回归，同时完成「挑选」与「加权」（图中 Travel Planning 任务拟合出的组合：Local Cultural Integration 24.8% + Local Experiences 20.4% + Accommodation Options 19.5% + INFORMRewardModel 17.8% + Specificity and Detail 17.5%）；<strong>④ 报告</strong>——输出一个针对该任务的复合指标。精髓：<strong>裁判不必是单一模型，可以是「指标的加权组合」</strong>，权重完全由少量人类数据决定。</p>
+</article>
+<article class="slide" id="slide-81">
+  <h3><span class="no">Slide 81</span>AutoMetrics：结果——+33.4% 且可当 reward</h3>
+  <figure>
+    <img src="slides/slide-81.png" alt="AutoMetrics 结果表：In-Distribution 与 Out-of-Distribution" loading="lazy">
+    <figcaption>发现：与人类评分的 Kendall 相关比 LLM-as-a-Judge 高 33.4%，而且用的标注少于 100 条；同时既能当代理 reward，也能当可验证 reward。左框：为评估 AutoMetrics 收集两类任务：In-Distribution Tasks——Metric Bank 中有指标可直接评估的任务；Out-of-Distribution Tasks——Metric Bank 中没有专门设计指标的任务（黄色高亮：所有任务都使用人类反馈来评估，涵盖行为反馈、二元反馈（点赞/点踩）与已作为数据集一部分收集的 Likert 量表反馈）。右表（行分三段：Model Agnostic——Best Existing Metric / MetaMetrics (Winata et al., 2025) / Finetuned LLM；GPT-4o-mini Backbone——LLM-Judge / DnA Eval (Li et al., 2025) / AutoMetrics (Ours)；Qwen-3-32B Backbone——LLM-Judge / DnA Eval / AutoMetrics；列 In-Distribution：SimpEval、HelpSteer2；Out-of-Distribution：EvalGen、RealHumanEval、CoGym）：Model Agnostic——Best Existing Metric：0.246 / 0.327 / 0.193 / 0.138 / 0.074；MetaMetrics：0.127 / 0.204 / -0.214 / 0.025 / -0.119；Finetuned LLM：0.076 / 0.039 / 0.054 / 0.049 / 0.223。GPT-4o-mini——LLM-Judge：0.272 / 0.259 / 0.161 / 0.069 / 0.199；DnA Eval：0.234 / 0.255 / 0.174 / 0.152 / 0.185；AutoMetrics：0.321 / 0.324 / 0.334 / 0.160 / -0.034。Qwen-3-32B——LLM-Judge：0.294 / 0.334 / 0.272 / 0.025 / 0.276；DnA Eval：0.042 / 0.260 / 0.232 / 0.071 / 0.353；AutoMetrics：0.316 / 0.342 / 0.382 / 0.145 / 0.365。</figcaption>
+  </figure>
+  <p>AutoMetrics 的成绩：<strong>不到 100 条人类标注，Kendall 相关比裸 LLM-as-a-Judge 高 33.4%</strong>。表格按两种骨干（GPT-4o-mini、Qwen-3-32B）× 五个数据集（分布内 SimpEval、HelpSteer2；分布外 EvalGen、RealHumanEval、CoGym）对比：AutoMetrics 在绝大多数列拿最优（如 Qwen 骨干的 EvalGen 0.382、CoGym 0.365，GPT-4o-mini 骨干的 EvalGen 0.334），只有个别分布外切片（GPT-4o-mini 的 CoGym -0.034）失手——诚实展示了泛化边界。左框补充了标注形态：Likert 量表、点赞点踩、行为反馈都可用。最后一个亮点呼应 Phase 2/3 的主题：<strong>AutoMetrics 既能当 eval 的代理裁判，也能当训练用的可验证 reward</strong>——裁判拼图的最后一块就位。</p>
+</article>
+<article class="slide" id="slide-82">
+  <h3><span class="no">Slide 82</span>Biases 小结：三个问题的答案</h3>
+  <figure>
+    <img src="slides/slide-82.png" alt="Biases 一节小结" loading="lazy">
+    <figcaption>LM 裁判可能被回答的顺序影响——位置、长度、自我偏好：这些误差总朝同一个方向偏，所以更多样本并不能抵消它们。LM 裁判可能被回答的长度影响——Wang et al. 2023（位置）、Length-Controlled AlpacaEval（长度）。如何为我的任务构建匹配人类判断的裁判？——AutoMetrics：用一小撮人类标注来构建并检验裁判。</figcaption>
+  </figure>
+  <p>本节三问的最终版答案：<strong>① 顺序偏差</strong>——位置、长度、自我偏好这类偏差的关键性质是「误差总朝同一个方向偏」：<strong>系统性偏差不会随样本增多而抵消</strong>（随机误差才会），所以必须显式校正（交换顺序、BPC）而不能靠堆数据；<strong>② 长度偏差</strong>——Wang et al. 2023 处理位置，Length-Controlled AlpacaEval 处理长度；<strong>③ 匹配任务</strong>——AutoMetrics：用一小撮人类标注构建并校验裁判。LM 裁判的偏差篇到此收尾，只剩最后一个技术环节：多次运行的方差。</p>
+</article>
+</section>
+
+<section class="chapter" id="nondet">
+<h2 class="chapter-title">Handling Nondeterminism 处理非确定性</h2>
+<p class="chapter-sub">Slide 83–88 · pass@k / pass^k / 报告纪律</p>
+<article class="slide" id="slide-83">
+  <h3><span class="no">Slide 83</span>章节页：Handling Nondeterminism</h3>
+  <figure>
+    <img src="slides/slide-83.png" alt="章节过渡页：Handling Nondeterminism" loading="lazy">
+    <figcaption>章节过渡页，仅标题「Handling Nondeterminism」。</figcaption>
+  </figure>
+  <p>最后一节（5 分钟）：处理非确定性。回到动机一节埋下的问题——同一任务跑多次结果不一，该怎么报告。</p>
+</article>
+<article class="slide" id="slide-84">
+  <h3><span class="no">Slide 84</span>回顾：三种报告口径及其盲区</h3>
+  <figure>
+    <img src="slides/slide-84.png" alt="回顾三种报告口径与各自的 Hides" loading="lazy">
+    <figcaption>回顾：假设一个任务跑 5 次得到 ❌✅❌❌✅。怎么报告？Average (40%)：传达每次尝试的期望成功率 ⇒ 隐藏：那么每次尝试是抛硬币吗？还是任务总是全过/全挂？At least once (Yes)：说明 agent 是否至少有能力解出任务 ⇒ 隐藏：运气 + 重试成本；把重试次数 k 任意放大呢？Solved every time (No)：说明你能否指望这个 agent ⇒ 隐藏：差之毫厘的失败和潜在基础设施故障；k 增大趋向 0%。</figcaption>
+  </figure>
+  <p>这一页是 Slide 10 的复现，作为正式展开前的回顾：5 次运行「错对错错对」，三种口径——<strong>Average 40%</strong>（期望成功率，但隐藏方差结构）、<strong>At least once</strong>（能力上限，但隐藏运气与重试成本）、<strong>Solved every time</strong>（可靠性下限，但隐藏 near-miss 与基础设施故障，且随 k 增大趋向 0）。接下来两页把「At least once」和「Solved every time」两条直觉形式化成两个正式指标：<strong>pass@k</strong> 与 <strong>pass^k</strong>。</p>
+</article>
+<article class="slide" id="slide-85">
+  <h3><span class="no">Slide 85</span>pass@k：至少一次成功的无偏估计</h3>
+  <figure>
+    <img src="slides/slide-85.png" alt="pass@k 定义与组合数示例" loading="lazy">
+    <figcaption>出自 HumanEval（Chen et al 2023）：pass@k =「k 次独立解题尝试中至少一次成功的概率」。左框：每个任务生成 n ≥ k 个样本（论文中 n=200、k ≤ 100），数出通过单元测试的正确样本数 c ≤ n，计算无偏估计量 pass@k := E_Problems[1 − C(n−c, k) / C(n, k)]。右侧示例「5 trials，2 of them pass」（T1 ✗ T2 ✓ T3 ✗ T4 ✗ T5 ✓）：所有 C(5,3) = 10 种选 3 方式（绿 = 至少一次通过，红 = 全挂）：T1-T2-T3、T1-T2-T4、T1-T2-T5、T1-T3-T4（红）、T1-T3-T5（红）、T1-T4-T5、T2-T3-T4、T2-T3-T5、T2-T4-T5、T3-T4-T5（红）→ pass@3 = 1 − C(3,3)/C(5,3) = 1 − 1/10 = 90%（10 组里有 9 组含至少一次通过）。参数框：n = 5 次运行、c = 2 个通过（观测）、k = 3 允许尝试次数（你来选）。</figcaption>
+  </figure>
+  <p><strong>pass@k</strong>（出自 HumanEval，Chen et al. 2023）把「At least once」形式化：<strong>k 次独立尝试中至少一次成功的概率</strong>。无偏估计量是 <code>pass@k = E[1 − C(n−c,k)/C(n,k)]</code>——不用真的重跑，从 n 次运行里做组合数学即可。示例讲透它：5 次试验 2 次通过，取 k=3 时，10 种「选 3 次」的组合里 9 组都包含至少一次通过，只有「T1-T3-T4」这种全挂组合（共 1 组）例外，故 pass@3 = 1 − 1/10 = <strong>90%</strong>。注意 k 是你自己选的口径参数：k 越大 pass@k 越高——所以它度量的是「有重试机会时的能力上限」。</p>
+</article>
+<article class="slide" id="slide-86">
+  <h3><span class="no">Slide 86</span>pass^k：每次都必须成功的可靠性</h3>
+  <figure>
+    <img src="slides/slide-86.png" alt="pass^k 定义与组合数示例" loading="lazy">
+    <figcaption>出自 tau-bench（Yao et al 2024）：pass@k（pass hat k）=「从 n 次试验中选 k 次的所有方式里，全为通过的组合占比」。左框：对需要可靠性与一致性的现实 agent 任务（如客服），我们提出新指标 pass^k，定义为所有 k 次任务试验全部成功、并在各任务间平均的机会；任务跑 n 次、成功 c 次（τ=1）时，pass^k 与 pass@k 的无偏估计为：pass^k = E_task[(C(c,k)) / (C(n,k))]。右侧示例「5 trials，3 of them pass」（T1 ✓ T2 ✓ T3 ✗ T4 ✓ T5 ✗）：所有 C(5,2) = 10 种选 2 方式（绿 = 全过，红 = 至少一挂）：T1-T2、T1-T3（红）、T1-T4、T1-T5、T2-T3（红）、T2-T4、T2-T5、T3-T4（红）、T3-T5（红）、T4-T5（红）→ pass^2 = C(3,2)/C(5,2) = 3/10 = 30%（10 组里 3 组全过）。参数框：n = 5 次运行、c = 3 个通过（观测）、k = 2 次必须全部成功的尝试。</figcaption>
+  </figure>
+  <p><strong>pass^k</strong>（读作 pass hat k，出自 tau-bench，Yao et al. 2024）把「Solved every time」形式化：<strong>从 n 次里任选 k 次、全部成功的组合占比</strong>，公式 <code>pass^k = E[C(c,k)/C(n,k)]</code>。同一个组合数学，方向相反：示例里 5 次试验 3 次通过，k=2 时 10 种组合里只有 3 组（T1-T2、T1-T4、T2-T4）全过，故 pass^2 = 3/10 = <strong>30%</strong>。动机写在左框里：客服这类真实任务要求<strong>可靠性与一致性</strong>——每个尝试都会真实触达用户，没有「挑最好的一次」的余地。pass@k 度量能力上限，pass^k 度量可靠性下限，两者是一对镜像。</p>
+</article>
+<article class="slide" id="slide-87">
+  <h3><span class="no">Slide 87</span>为什么不直接报平均数？</h3>
+  <figure>
+    <img src="slides/slide-87.png" alt="Agent A 与 Agent B 同均值不同方差的对照实验" loading="lazy">
+    <figcaption>两个 agent 可以拥有相同的平均分，行为却完全不同。左侧 Agent A——每个任务都像抛硬币（4 trials per task）：Task 1 ✓✗✓✗、Task 2 ✗✓✗✓、Task 3 ✓✓✗✗、Task 4 ✗✗✓✓；右侧 Agent B——2 个任务永远成功、2 个任务永远失败：Task 1 ✓✓✓✓、Task 2 ✓✓✓✓、Task 3 ✗✗✗✗、Task 4 ✗✗✗✗。右表（列 Average / pass@2 / pass^2）：A——50% / 83%（绿）/ 17%（红）；B——50% / 50% / 50%。下方框：A：重试很有用，但你不能指望任何单次运行。B：重试没有用，但它能解的，每次都能解。</figcaption>
+  </figure>
+  <p>为什么不能只报平均数？这张对照图是全节的核心论证：<strong>Agent A</strong>（每个任务都像抛硬币）与 <strong>Agent B</strong>（两个任务永远成功、两个永远失败）的平均分都是 50%，但 pass@2 是 83% 对 50%，pass^2 是 17% 对 50%——三个指标把两个 agent 彻底区分开。解读框写得很精辟：<strong>A：重试很有用，但你不能指望任何一次运行；B：重试没用，但它能解的每次都能解</strong>。A 是「能力强但不稳定」，B 是「能力窄但可靠」——产品该选谁，取决于你的使用场景，而平均数对此完全失语。</p>
+</article>
+<article class="slide" id="slide-88">
+  <h3><span class="no">Slide 88</span>该用哪一个？</h3>
+  <figure>
+    <img src="slides/slide-88.png" alt="pass@k 与 pass^k 的适用场景对比" loading="lazy">
+    <figcaption>取决于你的 agent 被怎么使用。pass@k（蓝框）：你可以重试，由一个检查挑选胜者——写代码配测试：采样 k 个补丁，保留通过的那个；研究或搜索：任何一次正确发现都足够。pass^k（橙框）：每次尝试都会触达用户或改变世界——客服：每位顾客只有 1 次机会；一般而言，agent 采取真实动作（购物、发邮件）时。底部框：无论哪种：报告 k + 试验次数 n。没有 k，这个数字毫无意义。</figcaption>
+  </figure>
+  <p>收束全讲的选择题：<strong>pass@k</strong> 适用于「可以重试、由检查器挑出胜者」的场景——写代码配测试（采 k 个补丁留一个过测的）、研究或搜索（任何一次正确发现都够）；<strong>pass^k</strong> 适用于「每次尝试都会触达用户或改变世界」的场景——客服（每位顾客只有 1 次）、一切 agent 采取真实动作（下单、发邮件）的场合。最后一条纪律加框强调，也是全讲的落点：<strong>报告时必须写明 k 和试验次数 n——没有 k，这个数字毫无意义</strong>。结合上一讲的可信分数四纪律与本讲的裁判校验方法，评测基础设施的完整图景就齐了。</p>
+</article>
+</section>
+
+<section class="chapter" id="refs">
+<h2 class="chapter-title">参考阅读清单（References）</h2>
+<p class="chapter-sub">本讲配套阅读与 slides 中引用的论文</p>
+<article class="slide" id="refs-list" style="border-style:solid;">
+  <h3><span class="no">Readings</span>配套阅读与引用文献</h3>
+  <p><strong>本讲指定配套阅读：</strong></p>
+  <ul>
+    <li>Anthropic, <em>Demystifying Evals for AI Agents</em>, 2026（评估工程实践）。</li>
+    <li>Zheng et al., <em>Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena</em>, NeurIPS 2023。</li>
+    <li>Ryan et al., <em>AutoMetrics: Approximate Human Judgments with Automatically Generated Evaluators</em>, ICLR 2026。</li>
+  </ul>
+  <p><strong>slides 中出现的其他论文（按讲次顺序）：</strong></p>
+  <ul>
+    <li>Liu et al., <em>G-Eval: NLG Evaluation using GPT-4 with Better Human Alignment</em>, EMNLP 2023。</li>
+    <li>Fu et al., <em>GPTScore: Evaluate as You Desire</em>, NAACL 2024（arXiv 2023 年 2 月）。</li>
+    <li>Chiang &amp; Lee, <em>Can Large Language Models Be an Alternative to Human Evaluations?</em>, ACL 2023。</li>
+    <li>Christiano et al., <em>Deep Reinforcement Learning from Human Preferences</em>, NeurIPS 2017。</li>
+    <li>Stiennon et al., <em>Learning to summarize from human feedback</em>, NeurIPS 2020。</li>
+    <li>Ouyang et al., <em>Training language models to follow instructions with human feedback</em>（InstructGPT）, NeurIPS 2022。</li>
+    <li>Kim et al., <em>Prometheus: Inducing Fine-grained Evaluation Capability in Language Models</em>, ICLR 2024。</li>
+    <li>He et al., <em>WebVoyager: Building an End-to-End Web Agent with Large Multimodal Models</em>, ACL 2024。</li>
+    <li>Pan et al., <em>Autonomous Evaluation and Refinement of Digital Agents</em>, COLM 2024。</li>
+    <li>Zhuge et al., <em>Agent-as-a-Judge: Evaluate Agents with Agents</em>, ICML 2025。</li>
+    <li>Wang et al., <em>Large Language Models are not Fair Evaluators</em>, ACL 2024（arXiv 2023 年 5 月）。</li>
+    <li>Dubois et al., <em>Length-Controlled AlpacaEval: A Simple Way to Debias Automatic Evaluators</em>, COLM 2024。</li>
+    <li>Chen et al., <em>Evaluating Large Language Models Trained on Code</em>（HumanEval，pass@k 出处）, 2023。</li>
+    <li>Yao et al., <em>τ-bench</em>（pass^k 出处）, 2024。</li>
+    <li>Wang 2025（SWE-bench F2P/P2P 未登记测试案例）；Anthropic Blog（τ²-bench Claude Opus 4.5 判卷案例）。</li>
+  </ul>
+</article>
+</section>
+
+</main>
+
+<footer>
+  <p>本教程基于 Stanford CS329Z 课程公开讲义整理，为学习性中文导读，内容版权归课程与讲者所有。
+  课程官网：<a href="https://cs329z.stanford.edu/">cs329z.stanford.edu</a>。
+  返回<a href="../">专栏首页</a>查看全部讲次。</p>
+</footer>
+
+</body>
+</html>
