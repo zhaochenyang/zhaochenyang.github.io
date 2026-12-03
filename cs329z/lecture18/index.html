@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS 329Z 第十八讲：Coding &amp; Software Agents（编程与软件工程智能体）中文讲解教程</title>
+<style>
+  :root{
+    --cardinal:#8C1515;
+    --ink:#1f2328;
+    --muted:#57606a;
+    --line:#d0d7de;
+    --bg:#ffffff;
+    --bg-soft:#f6f8fa;
+    --accent-bg:#fdf3f3;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+    font-size:16px;line-height:1.8;
+  }
+  code,pre,.mono{font-family:"SF Mono",Consolas,Menlo,monospace;font-size:.9em;}
+  header.masthead{
+    background:var(--cardinal);color:#fff;padding:40px 20px 32px;text-align:center;
+  }
+  header.masthead .course{font-size:15px;letter-spacing:2px;opacity:.9;margin-bottom:10px;}
+  header.masthead h1{margin:0 0 8px;font-size:30px;}
+  header.masthead .sub{font-size:17px;opacity:.95;}
+  header.masthead .meta{margin-top:14px;font-size:13.5px;opacity:.85;}
+  nav.toc{
+    position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--line);
+    display:flex;flex-wrap:wrap;gap:2px;justify-content:center;padding:10px 12px;
+  }
+  nav.toc a{
+    color:var(--ink);text-decoration:none;font-size:14px;padding:6px 12px;border-radius:6px;
+  }
+  nav.toc a:hover{background:var(--accent-bg);color:var(--cardinal);}
+  main{max-width:900px;margin:0 auto;padding:32px 20px 80px;}
+  section.chapter{margin-top:56px;}
+  h2.chapter-title{
+    font-size:24px;color:var(--cardinal);border-left:6px solid var(--cardinal);
+    padding-left:14px;margin:0 0 8px;
+  }
+  .chapter-sub{color:var(--muted);font-size:14.5px;margin:0 0 20px 20px;}
+  article.slide{
+    border:1px solid var(--line);border-radius:10px;padding:22px 24px;margin:26px 0;
+    background:#fff;box-shadow:0 1px 3px rgba(27,31,36,.04);
+  }
+  article.slide h3{
+    margin:0 0 14px;font-size:17.5px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  }
+  article.slide h3 .no{
+    background:var(--cardinal);color:#fff;border-radius:6px;padding:1px 9px;font-size:13px;flex:none;
+  }
+  figure{margin:0 0 16px;}
+  figure img{
+    width:100%;height:auto;border:1px solid var(--line);border-radius:8px;display:block;background:#fff;
+  }
+  figcaption{font-size:12.5px;color:var(--muted);margin-top:6px;text-align:center;}
+  .note{
+    background:var(--bg-soft);border-left:4px solid var(--cardinal);
+    padding:10px 16px;border-radius:0 8px 8px 0;font-size:14.5px;margin:14px 0 0;
+  }
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0;}
+  th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;}
+  th{background:var(--bg-soft);}
+  ul,ol{padding-left:22px;}
+  li{margin:4px 0;}
+  a{color:var(--cardinal);}
+  .term{font-weight:600;}
+  .en{color:var(--muted);font-size:.92em;}
+  footer{
+    max-width:900px;margin:0 auto;padding:24px 20px 60px;color:var(--muted);
+    font-size:13.5px;border-top:1px solid var(--line);
+  }
+</style>
+</head>
+<body>
+
+<header class="masthead">
+  <div class="course">STANFORD · CS 329Z: ENGINEERING AI AGENTS</div>
+  <h1>第十八讲：Coding &amp; Software Agents</h1>
+  <div class="sub">编程智能体与软件工程智能体</div>
+  <div class="meta">讲者：Diyi Yang &amp; Michael Ryan &amp; John Yang（Stanford）　|　中文讲解教程（忠于原讲义，共 84 张幻灯片）</div>
+  <div class="meta">课程源头：<a href="https://cs329z.stanford.edu/" style="color:#fff;">CS329Z 课程官网（cs329z.stanford.edu）</a>　|
+  专栏首页：<a href="../" style="color:#fff;">CS329Z 中文教程专栏</a>　|
+  原始讲义：<a href="../lecture18.pdf" style="color:#fff;">lecture18.pdf（PDF）</a></div>
+</header>
+
+<nav class="toc">
+  <a href="#opening">开场与路线图</a>
+  <a href="#whats-agent">What's a Coding Agent</a>
+  <a href="#history">Machines that Code：简史</a>
+  <a href="#eval1">LMs that Code：评估 Pt. 1</a>
+  <a href="#agents">LMs that Code：Agents</a>
+  <a href="#eval2">LMs that Code：评估 Pt. 2</a>
+  <a href="#summary">总结</a>
+  <a href="#refs">参考阅读</a>
+</nav>
+
+<main>
+
+<p>本教程是 Stanford 课程 <strong>CS 329Z: Engineering AI Agents</strong> 第十八讲
+<strong>《Coding &amp; Software Agents（编程与软件工程智能体）》</strong>的中文讲解。
+讲者为 <strong>Diyi Yang</strong>、<strong>Michael Ryan</strong> 与 <strong>John Yang</strong>（Stanford）。
+本讲在研究语境下形式化地定义「coding agent（编程智能体）」，然后沿着<strong>评估</strong>与<strong>智能体设计</strong>共同演化的历史脉络，
+一路讲到今天的 LM 编程系统：从 1950 年代的编译器与程序综合（program synthesis），到 HumanEval 的执行式评估，
+再到 SWE-bench、SWE-agent、以及 2024–2026 年爆发的各类 scaffold 与新基准。</p>
+
+<section class="chapter" id="opening">
+<h2 class="chapter-title">开场与路线图 Opening &amp; Roadmap</h2>
+<p class="chapter-sub">Slide 1–2 · 封面与本讲议程</p>
+
+<article class="slide" id="slide-1">
+  <h3><span class="no">Slide 1</span>封面：Coding &amp; Software Agents</h3>
+  <figure>
+    <img src="slides/slide-01.png" alt="第十八讲封面：Coding & Software Agents" loading="lazy">
+    <figcaption>第十八讲封面。标题「Coding &amp; Software Agents」，讲者 Diyi Yang、Michael Ryan、John Yang，页脚为课程名 CS329Z: Engineering AI Agents。</figcaption>
+  </figure>
+  <p>第十八讲开课，主题是<strong>编程与软件工程智能体（Coding &amp; Software Agents）</strong>——也就是近两年最炙手可热的 Claude Code、Codex、Devin、Cursor 这一类系统背后的研究脉络。本讲不满足于「会用这些工具」，而是回答两个更根本的问题：<strong>什么叫 coding agent</strong>？以及<strong>我们如何评估它们</strong>？这两个问题的答案在历史上互相成就、共同演化。</p>
+</article>
+
+<article class="slide" id="slide-2">
+  <h3><span class="no">Slide 2</span>路线图（Roadmap）</h3>
+  <figure>
+    <img src="slides/slide-02.png" alt="本讲路线图：五段议程与 tl;dr" loading="lazy">
+    <figcaption>本讲议程（含时长）：What's a coding/SWE-agent? [5 min] / Machines that Code: A Brief History [10 min] / LMs that Code: Evaluation Pt. 1 [30 min] / LMs that Code: Agents [30 min] / LMs that Code: Evaluation Pt. 2 [5 min]；tl;dr 框：本讲在研究语境下形式化「coding agent」的含义，然后梳理评估与智能体设计的共同演化，直至今天的 LM 编程系统。</figcaption>
+  </figure>
+  <p>本讲五段议程：<strong>① What's a coding/SWE-agent?</strong>（5 分钟）——给出形式化定义；<strong>② Machines that Code: A Brief History</strong>（10 分钟）——让机器写代码的简史；<strong>③ LMs that Code: Evaluation Pt. 1</strong>（30 分钟）——从语义相似度到执行式评估的三个关键观察；<strong>④ LMs that Code: Agents</strong>（30 分钟）——SWE-agent 及其后 scaffold 的爆发；<strong>⑤ Evaluation Pt. 2</strong>（5 分钟）——评估与模型能力的共生循环。一句话总结（tl;dr）：本讲形式化「coding agent」的研究定义，再讲清评估与智能体设计的 co-evolution（共同演化）如何造就了今天的 LM 编程系统。</p>
+</article>
+</section>
+
+<section class="chapter" id="whats-agent">
+<h2 class="chapter-title">What's a Coding Agent？什么是编程智能体</h2>
+<p class="chapter-sub">Slide 3–12 · 从 ReAct 到形式化定义与终端交互范式</p>
+
+<article class="slide" id="slide-3">
+  <h3><span class="no">Slide 3</span>章节页：What's a Coding Agent?</h3>
+  <figure>
+    <img src="slides/slide-03.png" alt="章节过渡页：What's a Coding Agent?" loading="lazy">
+    <figcaption>章节过渡页，仅标题「What's a Coding Agent?」。</figcaption>
+  </figure>
+  <p>进入第一节：什么是 coding agent？这一节从大家熟悉的 ReAct 模式出发，给出一个可以在研究语境下使用的严格定义，并用 SWE-bench 说明「评估这些智能体」到底评的是什么。</p>
+</article>
+
+<article class="slide" id="slide-4">
+  <h3><span class="no">Slide 4</span>满街广告牌：coding agent 已经无处不在</h3>
+  <figure>
+    <img src="slides/slide-04.png" alt="OpenHands、Claude Code、Codex、Cursor、Devin 等公司的户外广告牌拼贴" loading="lazy">
+    <figcaption>多张户外广告牌照片拼贴：Devin「It's time to be ambitious」、Claude「Question your questions」、Codex、Muse「Muse gets it done」、Factory「Agents write code. Droids ship software.」等。正文：Coding agent billboards everywhere! OpenHands, Claude Code, Codex, Cursor, Devin, Factory, Muse Code, Antigravity, GitHub Copilot, xAI Grok Code 🫤。</figcaption>
+  </figure>
+  <p>开场的现象观察：<strong>coding agent 的广告牌已经满街都是</strong>。slide 列举了 OpenHands、Claude Code、Codex、Cursor、Devin、Factory、Muse Code、Antigravity、GitHub Copilot、xAI Grok Code 等产品，并配上照片拼贴（Devin 的「It's time to be ambitious」、Factory 的「Agents write code. Droids ship software.」、Muse 的「Muse gets it done」等）。这个赛道的商业化程度之高，正是本讲要认真研究它的理由：热潮之下，需要清晰的概念与可靠的评估。</p>
+</article>
+
+<article class="slide" id="slide-5">
+  <h3><span class="no">Slide 5</span>回忆 ReAct（Yao et al., 2023）</h3>
+  <figure>
+    <img src="slides/slide-05.png" alt="ReAct 论文中的推理+行动轨迹示例" loading="lazy">
+    <figcaption>ReAct 论文示例：Question「除了 Apple Remote，还有什么设备可以控制 Apple Remote 最初设计来交互的程序？」，以及 ReAct (Reason + Act) 轨迹——Thought 1 搜索 Apple Remote，Obs 1 得知其用于控制 Front Row 媒体中心程序；Thought 2 搜索 Front Row，Obs 2 未找到；Thought 3 搜索 Front Row (software)，Obs 3 显示其为已停产的媒体中心软件；Thought 4 结论：Front Row 由 Apple Remote 或键盘功能键控制，Act 4: Finish[keyboard function keys] ✓。正文：Recall, ReAct (Yao et al., 2023), one of the most prominent agent design patterns we discussed several lectures back.</figcaption>
+  </figure>
+  <p>回忆课程前面几讲讲过的<strong>ReAct</strong>（Yao et al., 2023）——最著名的智能体设计模式之一。slide 给出论文里的经典例子：针对「除了 Apple Remote，还有什么设备能控制 Apple Remote 最初设计交互的程序」这个问题，模型交替产出 Thought（推理）与 Act（搜索动作），从 Obs（观察）中学习：Apple Remote 原本控制的是 Front Row 媒体中心程序，再搜「Front Row (software)」确认它由 Apple Remote 或键盘功能键控制，最终 <code>Finish[keyboard function keys]</code> 答对。推理与行动交织，是后续一切 coding agent 的骨架。</p>
+</article>
+
+<article class="slide" id="slide-6">
+  <h3><span class="no">Slide 6</span>ReAct 的本质：动作—观察循环</h3>
+  <figure>
+    <img src="slides/slide-06.png" alt="CoALA 框架中的语言智能体与环境循环图" loading="lazy">
+    <figcaption>CoALA 框架示意图 [Sumers et al., 2023]：Language Agent（文档 → 神经网络 → 文档）通过 Actions（动作）作用于 Environment（地球图标），并通过 Observations（观察）接收环境反馈，形成闭环。正文：ReAct introduces a prompting paradigm that adapts LMs to be useful for interacting with an environment via an action-observation loop.</figcaption>
+  </figure>
+  <p>ReAct 引入了一种提示范式，让 LM 通过<strong>动作—观察循环（action-observation loop）</strong>与环境交互。slide 用 CoALA 框架图（Sumers et al., 2023）概括这个循环：Language Agent 发出 Actions 作用于 Environment，再以 Observations 的形式接收反馈、进入下一轮。记住这个抽象——下一页的「coding agent」定义就是在它上面做一次具体的实例化。</p>
+</article>
+
+<article class="slide" id="slide-7">
+  <h3><span class="no">Slide 7</span>形式化定义：环境是终端，动作是 bash 代码</h3>
+  <figure>
+    <img src="slides/slide-07.png" alt="SWE-agent 的 Agent-Computer Interface 示意图" loading="lazy">
+    <figcaption>SWE-agent 论文 Figure 1 [Yang et al., 2024]：SWE-agent 是一个通过 Agent-Computer Interface（ACI）与计算机交互的 LM。LM Agent 在左侧；中间 ACI 包含「LM-friendly commands（导航 repo、搜索文件、查看文件、编辑行）」与「LM-friendly environment feedback」两条通路；右侧 Computer 包括 Terminal 与 Filesystem（sklearn/、examples/、README.rst）。正文：We formally define "coding agent" as a specific instantiation of a ReAct setup, where the environment is a terminal, and the action space is bash code.</figcaption>
+  </figure>
+  <p>本讲的核心定义来了：<strong>coding agent 是 ReAct 设置的一个具体实例化（instantiation）——环境（environment）是一台终端（terminal），动作空间（action space）是 bash 代码</strong>。slide 用 SWE-agent 论文的 Figure 1（Yang et al., 2024）展示这个结构：LM Agent 通过「Agent–Computer Interface（ACI，智能体—计算机接口）」操作计算机——ACI 一侧提供对 LM 友好的命令（导航仓库、搜索文件、查看文件、编辑行），另一侧把对 LM 友好的环境反馈传回；计算机那一端就是 Terminal 与 Filesystem。这个定义干净且可操作：凡是「在终端里跑 bash」的 ReAct 智能体，都是 coding agent。</p>
+</article>
+
+<article class="slide" id="slide-8">
+  <h3><span class="no">Slide 8</span>如何评估：终端里能完成的任务</h3>
+  <figure>
+    <img src="slides/slide-08.png" alt="SWE-bench 任务流程图：Issue + Codebase → LM → Generated PR → Unit Tests" loading="lazy">
+    <figcaption>SWE-bench 论文 Figure 1 [Jimenez et al., 2023]：Issue（「data leak in GBDT due to warm start…」）与 Codebase（sklearn/、examples/、README.rst、reqs.txt、setup.cfg、setup.py）交给 Language Model，生成 Generated PR（+20 −12，含 gradient_boosting.py、helper.py、utils 等改动），再用 Unit Tests 对比 Pre PR / Post PR 的通过情况（join_struct_col、vstack_struct_col、dstack_struct_col 修复，matrix_transform、euclidean_diff 保持通过）。正文：We evaluate coding agents on tasks that can be performed in the terminal, like fixing a GitHub issue or writing a codebase from scratch (vibecoding)。</figcaption>
+  </figure>
+  <p>有了定义，接下来是<strong>如何评估</strong>：我们让 coding agent 做那些「能在终端里完成」的任务——典型如修复一个 GitHub issue，或从零写出一个代码库（俗称 vibecoding）。slide 用 SWE-bench 的 Figure 1（Jimenez et al., 2023）展示任务管线：给模型一个 issue（如 GBDT 因 warm start 导致的数据泄漏）和一个代码库快照，模型产出一个 patch（Generated PR，+20 −12 行），然后用真实的单元测试判分——比较 PR 前后各测试项的通过情况，被 issue 相关测试「由挂转过」才算修复成功。</p>
+</article>
+
+<article class="slide" id="slide-9">
+  <h3><span class="no">Slide 9</span>交互范式演示（1/3）：探索工作区</h3>
+  <figure>
+    <img src="slides/slide-09.png" alt="终端交互演示第 1 步：ls -la" loading="lazy">
+    <figcaption>终端会话第 1 步（00:00:09，$0.02）：模型说「I'll start by exploring the workspace.」，执行 BASH 命令 <code>ls -la</code>，OUTPUT 显示 total 1768，列出 agent 属主的 LICENSE、README.md、assets/ 目录，以及 root 属主的 1789520 字节 executable。出处标注 ProgramBench [Yang 2026]。</figcaption>
+  </figure>
+  <p>这三页连续演示 coding agent 的交互范式：<strong>智能体写代码 → 通过 CLI 执行拿到标准输出 → 代码还可能改变环境状态 → 然后重复</strong>。第 1 步（耗时 9 秒、花费 0.02 美元）：模型说「我先探索一下工作区」，执行 <code>ls -la</code>，看到目录里有 LICENSE、README.md、assets/ 和一个约 1.79MB 的 <code>executable</code>。出处是 ProgramBench（Yang 2026），即本讲后面 Evaluation Pt. 2 中「从零写代码库」基准的运行界面。</p>
+</article>
+
+<article class="slide" id="slide-10">
+  <h3><span class="no">Slide 10</span>交互范式演示（2/3）：读文档摸清任务</h3>
+  <figure>
+    <img src="slides/slide-10.png" alt="终端交互演示第 2 步：cat README.md 等" loading="lazy">
+    <figcaption>终端会话第 2 步（00:00:02，$0.01）：执行 <code>cat README.md; ls -la assets; head -30 LICENSE</code>，输出显示这是 zip-password-finder——一个破解受保护 ZIP 文件密码的工具，特性包括：支持 ZipCrypto 与 AES 加密、字典攻击（密码字典文件每行一词）、可配置字符集与密码长度区间的暴力破解、多线程 worker 加速搜索。</figcaption>
+  </figure>
+  <p>第 2 步（2 秒、0.01 美元）：一口气执行 <code>cat README.md; ls -la assets; head -30 LICENSE</code>，从 README 得知任务对象是 <code>zip-password-finder</code>——一个 ZIP 密码破解工具，支持 ZipCrypto 与 AES 加密档案、字典攻击、可配置字符集与密码长度、多线程加速。注意智能体把多个命令用分号串成一条 bash——这正是「动作空间是 bash 代码」的含义：一次动作可以完成一串操作。</p>
+</article>
+
+<article class="slide" id="slide-11">
+  <h3><span class="no">Slide 11</span>交互范式演示（3/3）：执行程序、观察输出</h3>
+  <figure>
+    <img src="slides/slide-11.png" alt="终端交互演示第 3 步：./executable --help" loading="lazy">
+    <figcaption>终端会话第 3 步（00:00:04，$0.02）：执行 <code>./executable --help; echo "RC=$?"; echo ---; ./executable -V; echo "RC=$?"; echo ---; ./executable; echo "RC=$?"</code>，输出显示用法说明：executable [OPTIONS] --inputFile &lt;inputFile&gt;，选项包括 -i/--inputFile（zip 输入文件路径）、-w/--workers（worker 数）、-p/--passwordDictionary（密码字典路径）、-c/--charset（生成密码用的字符集，默认 lwd）、--charsetFile、--minPasswordLen（默认 1）等。</figcaption>
+  </figure>
+  <p>第 3 步（4 秒、0.02 美元）：智能体运行 <code>./executable --help</code>、<code>-V</code> 和无参调用，并故意用 <code>echo "RC=$?"</code> 打印每一步的返回码，从而摸清这个二进制的 CLI 约定——输入文件、worker 数、密码字典、字符集、最小密码长度等选项。三步下来，一个「写代码→执行→读输出→再重复」的循环就完整呈现了：这正是所有 coding agent 与终端交互的基本节奏。</p>
+</article>
+</section>
+
+<section class="chapter" id="history">
+<h2 class="chapter-title">Machines that Code: A Brief History 让机器写代码的简史</h2>
+<p class="chapter-sub">Slide 12–25 · 从编译器与程序综合到神经代码生成</p>
+
+<article class="slide" id="slide-12">
+  <h3><span class="no">Slide 12</span>章节页：Machines that Code — A Brief History</h3>
+  <figure>
+    <img src="slides/slide-12.png" alt="章节过渡页：Machines that Code: A Brief History" loading="lazy">
+    <figcaption>章节过渡页，标题「Machines that Code: A Brief History」，副标题「or, 'AI coding before it was called AI coding'」。</figcaption>
+  </figure>
+  <p>进入第二节：让机器写代码的简史。副标题点出了这一节的趣味所在——「或者说：在它被叫做 AI coding 之前，AI coding 就已经存在了」。这一节快速纵览七十年，为后面 LM 时代的评估与智能体铺垫历史坐标。</p>
+</article>
+
+<article class="slide" id="slide-13">
+  <h3><span class="no">Slide 13</span>七十年时间轴：从符号综合到神经生成</h3>
+  <figure>
+    <img src="slides/slide-13.png" alt="程序合成到神经代码生成的时间轴图" loading="lazy">
+    <figcaption>时间轴图，纵轴四层——Natural language「you say the what」、Examples &amp; tests「you show the what」、Formal spec「you prove the what」、Code「you write the how」。时间线上：FORTAN (Backus)（约 1957）、Green; Waldinger &amp; Lee（1960s 末）、Manna &amp; Waldinger、KIDS (Kestrel)、Summers: LISP from I/O、Genetic programming (Koza)、Sketch、GenProg (repair)、FlashFill，虚线（约 2012）标注「Code is natural」（Hindle et al. 2012），其后 Hearthstone [Ling et al.]、Spider、CoNaLa、APPS，以及醒目的 HumanEval (2021)，下方还有 DeepCoder、RobustFill。正文：Programming systems evolved from symbolic synthesis to neural code generation.</figcaption>
+  </figure>
+  <p>先看全局图景：<strong>编程系统从符号综合（symbolic synthesis）演化到神经代码生成（neural code generation）</strong>。这张时间轴把「给机器什么」分为四层，从下往上抽象程度递增：<strong>Code</strong>——你写出「怎么做」（如 1950s 末 Backus 的 FORTRAN）；<strong>Formal spec</strong>——你「证明」要什么（Green、Waldinger &amp; Lee、Manna &amp; Waldinger、KIDS、Sketch）；<strong>Examples &amp; tests</strong>——你「展示」要什么（Summers 的 LISP-from-I/O、Koza 的遗传编程、GenProg 修复、FlashFill、RobustFill、DeepCoder）；<strong>Natural language</strong>——你「说出」要什么（2012 年「Code is natural」的提出、Hearthstone、Spider、CoNaLa、APPS，直至 2021 年的 HumanEval）。虚线约在 2012 年：此后工作全面转向自然语言与神经方法。</p>
+</article>
+
+<article class="slide" id="slide-14">
+  <h3><span class="no">Slide 14</span>[1950s] 编译器：最早的「会写代码的机器」</h3>
+  <figure>
+    <img src="slides/slide-14.png" alt="FORTRAN 程序与对应汇编代码对比" loading="lazy">
+    <figcaption>左侧为 FORTRAN 程序 simple_calc（显式 implicit none 类型检查，读入两个实数 num1、num2 求和并输出）；右侧为对应 x86 汇编（.data 段定义 msg_hello、msg_prompt1/2、msg_result 等字符串，.bss 段为 num1/num2/total 保留空间，main 中调用 printf/scanf）。中间标注「"Automatic Programming" Fortran to Assembly」。正文：[1950s] Compilers are often regarded as the first machines that can code. Provide a program written in a high level language and the machine writes assembly for it.</figcaption>
+  </figure>
+  <p>历史从 <strong>1950 年代的编译器（Compilers）</strong>讲起——它们常被视为第一批「能写代码的机器」：你提供一门高级语言写成的程序，机器替你写出汇编。slide 左右对照了一小段 FORTRAN 求两数之和的程序与它对应的 x86 汇编，中间标注的「Automatic Programming（自动编程）：Fortran to Assembly」提醒我们——「机器自动生成代码」这个概念，七十年前就已经以编译器的形式存在了。</p>
+</article>
+
+<article class="slide" id="slide-15">
+  <h3><span class="no">Slide 15</span>[1960s] 程序综合：演绎式与归纳式</h3>
+  <figure>
+    <img src="slides/slide-15.png" alt="演绎式与归纳式程序综合示意图" loading="lazy">
+    <figcaption>Program Synthesis 示意图：上方 Deductive（形式规范 <code>len(out) = len(in) = n; ∀i &lt; n: out[i] = in[n−1−i]</code>，出处 Green '69 · Manna &amp; Waldinger '80 · KIDS '90）经「定理证明或精化推导」得到 Program（<code>def f(xs): return xs[::-1]</code>），旁注「Correct by construction, but specs are hard to write」；下方 Inductive（输入/输出样例 [1,2,3]→[3,2,1]、[7,4]→[4,7]，出处 Summers '77 · FlashFill '11 · DeepCoder '17）经「搜索满足所有样例的程序」得到同一 Program，旁注「Easy to give, but may overfit the examples」。正文：[1960s] Program Synthesis, a subfield of Programming Languages, represented the first efforts towards automatically generating a program from a specification.</figcaption>
+  </figure>
+  <p><strong>1960 年代</strong>，程序综合（Program Synthesis）作为编程语言（Programming Languages）的子领域出现，代表「从规范自动生成程序」的最早努力。两条技术路线：<strong>演绎式（Deductive）</strong>——给形式规范（如「输出长度等于输入长度、<code>out[i] = in[n−1−i]</code>」），用定理证明或精化一步步推导出程序，优点是<strong>构造即正确</strong>（correct by construction），缺点是规范难写（代表工作：Green '69、Manna &amp; Waldinger '80、KIDS '90）；<strong>归纳式（Inductive）</strong>——给输入/输出样例（如 <code>[1,2,3]→[3,2,1]</code>），搜索一个满足所有样例的程序，样例好给但可能<strong>过拟合样例</strong>（代表工作：Summers '77、FlashFill '11、DeepCoder '17）。两条路的产物相同：比如反转列表的 <code>f(xs) = xs[::-1]</code>。</p>
+</article>
+
+<article class="slide" id="slide-16">
+  <h3><span class="no">Slide 16</span>归纳综合（1）：Summers 的 LISP-from-Examples</h3>
+  <figure>
+    <img src="slides/slide-16.png" alt="Summers 论文《A Methodology for LISP Program Construction from Examples》首页" loading="lazy">
+    <figcaption>Phillip D. Summers（IBM Thomas J. Watson Research Center, Yorktown Heights, New York），《A Methodology for LISP Program Construction from Examples》：摘要介绍自动编程系统 THESYS，可从样例构造递归 LISP 程序；构造方法化为转换序列——(1) 对每个样例推导其特定计算，(2) 推导控制流谓词，(3) 推导递归关系，并证明递归关系与程序骨架间的等价性。右侧为论文 Fig. 1 的搜索树状图。正文：Inductive Synthesis introduced the notion of "programming from examples". Given a bunch of input/output pairs, produce a program (modeled as a search space).</figcaption>
+  </figure>
+  <p><strong>归纳综合（Inductive Synthesis）</strong>引入了「从样例编程（programming from examples）」的概念：给定一批输入/输出对，产出程序——这个过程被建模为在一个搜索空间中搜索。代表作是 Phillip D. Summers（IBM Watson 研究中心）的《A Methodology for LISP Program Construction from Examples》：他的自动编程系统 THESYS 从样例构造递归 LISP 程序，方法分三步——对每个样例推导具体计算、推导控制流谓词、推导递归关系，并证明递归关系与程序骨架之间的等价性。这是 1977 年的「从样例学程序」，思路上是今天神经程序合成的远祖。</p>
+</article>
+
+<article class="slide" id="slide-17">
+  <h3><span class="no">Slide 17</span>归纳综合（2）：遗传编程自动修 bug</h3>
+  <figure>
+    <img src="slides/slide-17.png" alt="论文《Automatically Finding Patches Using Genetic Programming》首页" loading="lazy">
+    <figcaption>Weley Weimer（University of Virginia）、ThanhVu Nguyen（University of New Mexico）、Claire Le Goues（University of Virginia）、Stephanie Forrest（University of New Mexico），《Automatically Finding Patches Using Genetic Programming》：自动修复是软件工程中的长期目标，调试至今仍是大量手动的流程；论文提出不依赖正式规范、不要求程序注释、不需特殊编码实践的自动修复技术——直接在现成的遗留应用上运行，用遗传编程演化程序变体，直到找到一个既保留所需功能、又修复目标缺陷的变体；输入为程序、一组成功正测试用例（编码所需功能）和一个失败测试用例（演示缺陷）。</figcaption>
+  </figure>
+  <p>归纳综合思想的现代延续是<strong>遗传编程（Genetic Programming）</strong>修 bug。Weimer、Nguyen、Le Goues、Forrest 的《Automatically Finding Patches Using Genetic Programming》提出：不要求正式规范、程序注释或特殊编码实践，直接在现成的遗留应用上运行；用遗传编程演化程序变体，直到找到一个既保留原有功能、又修好目标缺陷的补丁。所需的输入只有三样——程序本身、一组「成功」的正向测试（编码所需功能）、一个「失败」的测试（演示缺陷）。注意这与今天 SWE-bench「测试判分」的思路已经非常接近。</p>
+</article>
+
+<article class="slide" id="slide-18">
+  <h3><span class="no">Slide 18</span>遗传编程怎么工作：交叉、评分、迭代</h3>
+  <figure>
+    <img src="slides/slide-18.png" alt="遗传编程示例：两个父程序交叉产生子程序" loading="lazy">
+    <figcaption>目标：找到一个程序拟合样例 1→2、2→5、3→10。Parent 1（程序 <code>x·x + x</code>）：2 ✓、6 ✗、12 ✗（3 个对 1 个）；Parent 2（程序 <code>x + 1</code>）：2 ✓、3 ✗、4 ✗（1/3）；交换高亮的子树（Parent 1 的 <code>×1</code> 节点与 Parent 2 的 <code>1</code> 叶子）得到 Child（程序 <code>x·x + 1</code>）：2 ✓、5 ✓、10 ✓（3/3 全对）。底部注释：Score every program → keep the best → swap pieces &amp; tweak → repeat。</figcaption>
+  </figure>
+  <p>遗传编程的具体机制一图看懂。目标：找程序拟合三条样例 <code>1→2、2→5、3→10</code>。Parent 1 是 <code>x·x + x</code>（只对 1 个样例），Parent 2 是 <code>x + 1</code>（也只对 1 个）；交换两者高亮的子树，得到 Child <code>x·x + 1</code>，三条样例全对。整个流程就是底部注释的循环：<strong>给每个程序打分 → 保留最好的 → 交换片段并微调 → 重复</strong>。用「繁殖+变异」在程序空间里搜索，这是符号时代的搜索式程序归纳。</p>
+</article>
+
+<article class="slide" id="slide-19">
+  <h3><span class="no">Slide 19</span>[1980s] 演绎综合：构造即正确</h3>
+  <figure>
+    <img src="slides/slide-19.png" alt="论文《A Deductive Approach to Program Synthesis》首页" loading="lazy">
+    <figcaption>Zohar Manna（Stanford University and Weizmann Institute）与 Richard Waldinger（SRI International），《A Deductive Approach to Program Synthesis》：程序综合是从给定规范系统地推导程序；演绎式方法把程序综合视为定理证明任务，依赖一种定理证明方法，将转换规则、合一（unification）与数学归纳这三个特征统一在单一框架中。正文：[1980s] Deductive Synthesis takes a formal specification (e.g., constraints, invariants). The program then derived step by step, via proofs or correctness-preserving rewrites, so it's correct by construction.</figcaption>
+  </figure>
+  <p><strong>1980 年代的演绎综合（Deductive Synthesis）</strong>走另一条路：输入形式规范（约束、不变式等），程序通过证明或保正确性改写（correctness-preserving rewrites）一步步推导出来，因此<strong>构造即正确（correct by construction）</strong>。代表作是 Zohar Manna（Stanford/Weizmann）与 Richard Waldinger（SRI）的《A Deductive Approach to Program Synthesis》：把程序综合当作定理证明任务，把转换规则、合一（unification）与数学归纳统一在一个定理证明框架里。这条线的遗产今天仍可见——形式化验证与「证明即程序」的思想。</p>
+</article>
+
+<article class="slide" id="slide-20">
+  <h3><span class="no">Slide 20</span>[2010s] 「代码是自然的」：自然语言作为规范</h3>
+  <figure>
+    <img src="slides/slide-20.png" alt="论文《On the Naturalness of Software》首页" loading="lazy">
+    <figcaption>Abram Hindle、Earl Barr、Zhendong Su、Prem Devanbu（UC Davis）与 Mark Gabel（UT Dallas），《On the Naturalness of Software》：像英语这样的自然语言丰富、复杂、有创造力，但日常人类话语其实远比想象中更简单、更可重复、更可预测，因此可以用统计方法建模；论文猜想大多数软件同样如此——由人类在工作与所有约束下创造，像自然语言一样重复且可预测，因此可能被统计语言模型有用地建模。论文用广为采用的 n-gram 模型对两个问题给出肯定的实证回答，并展示一个用 10 行 Java 编写的简单代码补全引擎，尽管简单，已能改进 Eclipse 内置的补全能力。</figcaption>
+  </figure>
+  <p>到了 <strong>2010 年代</strong>，研究者开始把<strong>自然语言</strong>当作规范格式，多篇论文论述「编程语言和自然语言其实没那么不同」。里程碑是 Hindle、Barr、Su、Gabel、Devanbu 的《On the Naturalness of Software》：日常人类话语远比想象中简单、重复、可预测，因此可以用统计模型（n-gram）建模——而软件由人类在日常约束下写成，同样重复、同样可预测，理应也能用统计语言模型建模。论文用 n-gram 模型给出实证肯定，还展示了一个仅 10 行 Java 的代码补全引擎，就已能改进 Eclipse 内置补全。「代码是自然的（code is natural）」——这句话为后来所有 LM 代码生成铺平了道路。</p>
+</article>
+
+<article class="slide" id="slide-21">
+  <h3><span class="no">Slide 21</span>方法开始神经化：程序归纳与程序综合</h3>
+  <figure>
+    <img src="slides/slide-21.png" alt="DeepCoder 与 Neural Programmer-Interpreters 论文首页" loading="lazy">
+    <figcaption>左侧 DeepCoder: Learning to Write Programs（Balog 等，Cambridge / Microsoft Research）：用深度学习从输入-输出样例解决竞赛式编程题——训练神经网络预测程序生成的输出的属性，用预测增强来自程序设计语言社区的搜索技术（枚举搜索、SMT 求解器），带来数量级的加速；还结合强基线与递归神经网络方法，能解编程竞赛网站上最简单的题目。右侧 Neural Programmer-Interpreters（Scott Reed &amp; Nando de Freitas，Google DeepMind）：提出循环组合式神经网络，学习表示与执行程序；NPI 有三个模块——感知、程序记忆（存放嵌入的向量）、领域专用编码器；用单一 NPI 学习执行多种组合式程序，只用弱监督（每程序一条执行轨迹），可学排序、3D 物体规范化等不同类型的组合式程序及其子程序。正文：More methods start becoming neural. We trained models to both behave like programs ("program induction") and write programs ("program synthesis")。</figcaption>
+  </figure>
+  <p>接下来<strong>方法开始神经化（neural）</strong>。slide 把两条神经路线对照呈现：训练模型<strong>「表现得像程序」</strong>（program induction，程序归纳）和<strong>「写出程序」</strong>（program synthesis，程序综合）。归纳代表是 DeepCoder（Balog 等，Cambridge/Microsoft Research）：用神经网络从输入输出样例预测程序属性、增强程序语言社区的搜索技术（枚举搜索与 SMT 求解器），获得数量级加速。综合代表是 Neural Programmer-Interpreters（Reed &amp; de Freitas，DeepMind）：用循环组合式网络学习表示并执行程序，仅凭每程序一条执行轨迹的弱监督，一个 NPI 就能学会排序、3D 物体规范化等多种组合式程序及其子程序。</p>
+</article>
+
+<article class="slide" id="slide-22">
+  <h3><span class="no">Slide 22</span>[2020s] 前夜：把 BERT/ELMo 的组件搬到代码上</h3>
+  <figure>
+    <img src="slides/slide-22.png" alt="code2vec 论文示例：代码片段及其预测标签分布" loading="lazy">
+    <figcaption>code2vec（Alon et al. 2018）：给定 Java 片段（<code>f(final String[] array)</code> 中倒序复制数组），模型预测方法名分布——reverseArray 77.34%、reverse 18.18%、subArray 1.45%、copyArray 0.74%（Fig. 1）；Table 1 展示方法名间的语义相似性：size ≈ getSize/length/getCount/getLength，done ≈ isDone/setTerminate/…，toJson ≈ serialize/toJsonString/getJson/asJson，executeQuery ≈ executeSql/runQuery/getResultSet，actionPerformed ≈ itemStateChanged/mouseClicked/keyPressed，equal ≈ eq/notEqual/greaterOrEqual/lessOrEqual，error ≈ fatalError/warning/warn。正文：By 2020s, several works had emerged adapting components of early Language Models (BERT, ELMo), such as training and evaluation, to coding.</figcaption>
+  </figure>
+  <p>进入 <strong>2020 年代</strong>：一批工作把早期语言模型（BERT、ELMo）的组件——训练方式、评估方式——搬到了代码上。第一个例子是 <strong>code2vec</strong>（Alon et al. 2018）：把代码片段编码为向量。给定一段「倒序复制数组」的 Java 代码，模型预测方法名分布：reverseArray 77.34%、reverse 18.18%、subArray 1.45%、copyArray 0.74%——说明嵌入确实捕捉了「语义」。Table 1 还给出方法名间的语义等价类（如 <code>size ≈ getSize/length/getCount</code>、<code>toJson ≈ serialize/asJson</code>、<code>equal ≈ eq/notEqual</code>），展示「代码 token 有语义邻居」这一事实。</p>
+</article>
+
+<article class="slide" id="slide-23">
+  <h3><span class="no">Slide 23</span>NL2Bash：自然语言到命令行</h3>
+  <figure>
+    <img src="slides/slide-23.png" alt="NL2Bash 论文表格：自然语言描述与对应 shell 命令" loading="lazy">
+    <figcaption>NL2Bash（Lin et al. 2018）Table 1：三组自然语言描述与多个对应的 Bash 命令——「find .java files in the current directory tree that contain the pattern 'TODO' and print their names」对应 <code>grep -l "TODO" *.java</code>、<code>find . -name "*.java" -exec grep -il "TODO" {} \;</code>、<code>find . -name "*.java" | xargs -I {} grep -l "TODO" {}</code>；「display the 5 largest files in the current directory and its sub-directories」对应 <code>du -a . | sort -f | sort -nk 5 | tail -5</code>、<code>du -a . | sort -rh | head -n5</code>、<code>find . -type f -printf '%s %p\n' | sort -rn | head -n5</code>；「search for all .jpg images on the system and archive them to tar ball 'images.tar'」对应三种 tar+find 组合命令。</figcaption>
+  </figure>
+  <p>第二个例子 <strong>NL2Bash</strong>（Lin et al. 2018）：把自然语言指令翻译成 shell 命令。注意 Table 1 里每条自然语言都对应<strong>多个</strong>正确命令——找含 TODO 的 .java 文件有 grep、find -exec、find|xargs 三种写法；列当前目录及子目录下最大的 5 个文件也有 du+sort、find -printf 两种写法。这对后来的评估设计极具启发：同一任务存在多种有效实现，简单比相似度并不公平（这一观察将在 Observation 1 正式展开）。</p>
+</article>
+
+<article class="slide" id="slide-24">
+  <h3><span class="no">Slide 24</span>CodeBERT：NL–PL 预训练</h3>
+  <figure>
+    <img src="slides/slide-24.png" alt="CodeBERT 架构：NL Generator 与 Code Generator + NL-Code Discriminator" loading="lazy">
+    <figcaption>CodeBERT（Feng et al. 2020）Figure 1：左侧示例展示 NL–PL 对——NL 是文档字符串首段（红色部分）「Parse a memory string in the format supported by Java (e.g. 1g, 200m) and return the value in MB」，给出 <code>_parse_memory("256m")→256</code>、<code>("2g")→2048</code> 等示例。架构上：NL 序列 w1…w5（两端 MASK）经 NL Generator 采样出 w1…w5；Code 序列 c1…c6（部分 MASK）经 Code Generator 采样出 c1…c102；两者汇入 NL-Code Discriminator，逐 token 判定 original / replaced。正文：By 2020s, several works had emerged adapting components of early Language Models (BERT, ELMo), such as training and evaluation, to coding.</figcaption>
+  </figure>
+  <p>第三个例子 <strong>CodeBERT</strong>（Feng et al. 2020）：把 BERT 的预训练目标搬到「自然语言—程序设计语言」配对数据上。Figure 1 展示其 replaced-token detection 式架构：NL 端与 Code 端各有生成器对被 MASK 的位置采样替换词，再由 NL-Code Discriminator 逐 token 判定 original（原词）还是 replaced（被替换）。示例里的 NL–PL 对正是真实代码：文档字符串「解析 Java 支持的内存字符串（如 1g、200m）并返回 MB 数值」配 <code>_parse_memory("256m")→256</code>、<code>("2g")→2048</code> 的实现。NL 与代码被放进同一个表示空间。</p>
+</article>
+
+<article class="slide" id="slide-25">
+  <h3><span class="no">Slide 25</span>CodeBLEU：为代码语义校准的 BLEU</h3>
+  <figure>
+    <img src="slides/slide-25.png" alt="CodeBLEU 三个匹配维度示意图" loading="lazy">
+    <figcaption>CodeBLEU（Ren et al. 2020）Figure 1：以机器翻译式对比展示三种匹配——Weighted N-Gram Match（候选与参考的 n-gram 权重匹配，如 return 与 -return、Map&lt;Character,Integer&gt; 与 Map 的 1.0/1.0/0.7/0.0 权重）；Syntactic AST Match（语法树子树匹配，机器翻译输出与人类参考翻译的 AST 节点对应）；Semantic Data-flow Match（数据流匹配，如 <code>(b-0)?0:(a-0)?0:1</code> 与 <code>(b&lt;0)?0:((a&lt;0)?0:-1)</code> 的变量依赖图对齐）。底部公式：CodeBLEU = α·N-Gram Match (BLEU) + β·Weighted N-Gram Match + γ·Syntactic AST Match + δ·Semantic Data-flow Match。</figcaption>
+  </figure>
+  <p>评估侧的对应物是 <strong>CodeBLEU</strong>（Ren et al. 2020）：在传统 BLEU 上为代码做校准。Figure 1 展示三个新增维度：<strong>加权 n-gram 匹配</strong>（关键字权重更高）、<strong>语法 AST 匹配</strong>（抽象语法树子树对应）、<strong>语义数据流匹配</strong>（变量依赖图对齐）。公式为四项加权和：<code>CodeBLEU = α·N-Gram Match (BLEU) + β·Weighted N-Gram Match + γ·Syntactic AST Match + δ·Semantic Data-flow Match</code>。这是「用文本相似度评代码」时代的巅峰——也即将被下一节证明不够用。</p>
+</article>
+</section>
+
+<section class="chapter" id="eval1">
+<h2 class="chapter-title">LMs that Code: Evaluation Pt. 1 评估（上）</h2>
+<p class="chapter-sub">Slide 26–50 · 三个观察：相似度不重要 → 编码是交互式 → 真实任务更难</p>
+
+<article class="slide" id="slide-26">
+  <h3><span class="no">Slide 26</span>章节页：LMs that Code — Evaluation Pt. 1</h3>
+  <figure>
+    <img src="slides/slide-26.png" alt="章节过渡页：LMs that Code: Evaluation Pt. 1" loading="lazy">
+    <figcaption>章节过渡页，仅标题「LMs that Code: Evaluation Pt. 1」。</figcaption>
+  </figure>
+  <p>进入第三节：评估（上）。这是全讲最重的一节（30 分钟），讲述评估范式如何通过三个关键观察，从「文本相似度」一路演进到「在真实 GitHub 仓库上执行测试」。</p>
+</article>
+
+<article class="slide" id="slide-27">
+  <h3><span class="no">Slide 27</span>此刻的位置：我们有神经方法，评估靠文本相似度</h3>
+  <figure>
+    <img src="slides/slide-27.png" alt="Evaluation Pt.1 开场：已有方法清单与即将到来的转变" loading="lazy">
+    <figcaption>At this point…：我们已有能建模和生成程序的神经方法——Code2Vec、CodeBERT（把代码、查询转成 embeddings）；CodeXGlue、CodeT5、PLBart（自然语言到编码）。生成式方法一般用 (输出, 参考) 程序对的文本相似度评估——CodeBLEU（为代码语义校准的 BLEU）。框：接下来是一连串快速观察，把评估从「简单程序的语义相似度」推向「GitHub 仓库的执行式评估」。</figcaption>
+  </figure>
+  <p>盘点此刻的积累：建模侧有 Code2Vec、CodeBERT（把代码与查询转成嵌入），CodeXGlue、CodeT5、PLBart（自然语言到代码）；评估侧对生成式方法普遍采用「输出 vs 参考」的文本相似度——代表是 CodeBLEU。方框预告了本节的叙事主线：<strong>一连串快速观察，把评估从简单程序的语义相似度，推向 GitHub 仓库上的执行式评估</strong>。三个观察依次是：① 代码相似度其实不重要；② 编码本质上是交互式的；③ 现有问题并不反映真实世界的软件工程。</p>
+</article>
+
+<article class="slide" id="slide-28">
+  <h3><span class="no">Slide 28</span>观察 1：代码相似度其实不重要…</h3>
+  <figure>
+    <img src="slides/slide-28.png" alt="观察 1 过渡页" loading="lazy">
+    <figcaption>大字标题：Observation 1: Code similarity doesn't really matter…</figcaption>
+  </figure>
+  <p><strong>观察 1</strong>登场：代码相似度其实并不重要。为什么？接下来三页用同一个阶乘例子把这一点讲透。</p>
+</article>
+
+<article class="slide" id="slide-29">
+  <h3><span class="no">Slide 29</span>反例：长得最像的代码反而是错的</h3>
+  <figure>
+    <img src="slides/slide-29.png" alt="阶乘三实现对比：BLEU 与单元测试结果" loading="lazy">
+    <figcaption>三个阶乘实现：Reference（iterative，<code>for i in range(2, n+1): result *= i</code>）；Candidate A（recursive，<code>if n&lt;=1: return 1; return n * factorial(n-1)</code>）；Candidate B（off-by-one，<code>for i in range(2, n)</code> 被红色高亮）。指标：BLEU vs. reference——Candidate A 仅 23，Candidate B 高达 86；Run tests: factorial(5)——Candidate A 输出 120，绿色 PASS；Candidate B 输出 24，红色 FAIL (expected 120)。正文：You can write code that looks very different, but achieves the same purpose.</figcaption>
+  </figure>
+  <p>一图定音。同一个阶乘任务三种写法：<strong>递归实现</strong>（Candidate A）与迭代参考代码长得差别很大，BLEU 只有 23，但 <code>factorial(5)</code> 输出 120，测试通过（PASS）；<strong>差一错误实现</strong>（Candidate B，<code>range(2, n)</code> 少乘一项）与参考代码几乎逐字相似，BLEU 高达 86，却输出 24，测试失败（FAIL）。结论：写出的代码可以看起来非常不同却达成同一目的；文本相似度与正确性可以完全脱钩，评估必须换轨道。</p>
+</article>
+
+<article class="slide" id="slide-30">
+  <h3><span class="no">Slide 30</span>HumanEval：执行式评估的开山之作</h3>
+  <figure>
+    <img src="slides/slide-30.png" alt="论文《Evaluating Large Language Models Trained on Code》作者页" loading="lazy">
+    <figcaption>《Evaluating Large Language Models Trained on Code》（HumanEval 论文）作者名单页：Mark Chen*、Jerry Tworek*、Heewoo Jun*、Qiming Yuan*、Henrique Ponde de Oliveira Pinto*、Jared Kaplan*、Harri Edwards、Yuri Burda、Nicholas Joseph、Greg Brockman、Alex Ray、Raul Puri、Gretchen Krueger、Michael Petrov、Heidy Khlaaf、Girish Sastry、Pamela Mishkin、Brooke Chan、Scott Gray、Nick Ryder、Mikhail Pavlov、Alethea Power、Lukasz Kaiser、Mohammad Bavarian、Clemens Winter、Philip Tillet、Felipe Petroski Such、Dave Cummings、Matthias Plappert、Foivos Chantzis、Elizabeth Barnes、Ariel Herbert-Voss、William Hegben Guss、Alex Nichol、Alex Paino、Nikolas Tezak、Jie Tang、Igor Babuschkin、Suchir Balaji、Shantanu Jain、William Saunders、Christopher Hesse、Andrew N. Carr、Jan Leike、Josh Achiam、Vedant Misra、Evan Morikawa、Alec Radford、Matthew Knight、Miles Brundage、Mira Murati、Katie Mayer、Peter Welinder、Bob McGrew、Dario Amodei²、Sam McCandlish²、Ilya Sutskever²、Wojciech Zaremba¹。正文：HumanEval introduces execution-based evaluation of Language Models that code。</figcaption>
+  </figure>
+  <p>答案登场：<strong>HumanEval</strong>——OpenAI 论文《Evaluating Large Language Models Trained on Code》（作者包括 Mark Chen、Jerry Tworek、Ilya Sutskever、Wojciech Zaremba 等）引入了对「会写代码的语言模型」的<strong>执行式评估（execution-based evaluation）</strong>。自此，「代码写得好不好」不再看像不像参考答案，而看跑起来对不对。</p>
+</article>
+
+<article class="slide" id="slide-31">
+  <h3><span class="no">Slide 31</span>HumanEval 的做法：164 道带单元测试的原创题</h3>
+  <figure>
+    <img src="slides/slide-31.png" alt="HumanEval 论文摘要摘录：单元测试取代代码相似度" loading="lazy">
+    <figcaption>论文摘要摘录（黄色高亮两处）：「the task of generating standalone Python functions from docstrings, and evaluate the correctness of code samples automatically through unit tests」（从 docstring 生成独立 Python 函数，通过单元测试自动评估正确性）；「we create a dataset of 164 original programming problems with unit tests」（创建包含 164 道原创编程题的数据集）。这些题目评估语言理解、算法与简单数学，部分与简单软件面试题相当；数据与评估框架发布于 https://www.github.com/openai/human-eval。</figcaption>
+  </figure>
+  <p>HumanEval 的具体做法（摘要原文高亮）：任务是从 docstring 生成独立的 Python 函数，并用<strong>单元测试</strong>自动评估正确性——这与自然语言生成领域「靠启发式或人类评卷」形成鲜明对比。为此他们构建了 <strong>164 道</strong>带单元测试的原创编程题，考查语言理解、算法与简单数学。数据集与评估框架开源在 github.com/openai/human-eval。<strong>用单元测试取代代码相似度</strong>——这一原则沿用至今。</p>
+</article>
+
+<article class="slide" id="slide-32">
+  <h3><span class="no">Slide 32</span>HumanEval 题目长什么样：中低难度面试题</h3>
+  <figure>
+    <img src="slides/slide-32.png" alt="HumanEval 题目示例：偶数位置的奇数元素求和" loading="lazy">
+    <figcaption>题目示例：<code>def solution(lst):</code> docstring 为「Given a non-empty list of integers, return the sum of all of the odd elements that are in even positions.」示例：solution([5, 8, 7, 1]) ⇒ 12；solution([3, 3, 3, 3, 3]) ⇒ 9；solution([30, 13, 24, 321]) ⇒ 0。参考答案（黄色高亮）：<code>return sum(lst[i] for i in range(0,len(lst)) if i % 2 == 0 and lst[i] % 2 == 1)</code>。正文：HumanEval problems are easy to medium difficulty technical interview questions。</figcaption>
+  </figure>
+  <p>HumanEval 的题目难度是「易到中等」的技术面试题。例子：给定非空整数列表，返回「处于偶数位置上的奇数元素」之和——<code>[5, 8, 7, 1] ⇒ 12</code>、<code>[3, 3, 3, 3, 3] ⇒ 9</code>、<code>[30, 13, 24, 321] ⇒ 0</code>。参考答案一行搞定：<code>sum(lst[i] for i in range(0,len(lst)) if i % 2 == 0 and lst[i] % 2 == 1)</code>。题小，但已经足以区分「能执行出正确结果」与「文本相似但跑错」——正是观察 1 想要的评估形态。</p>
+</article>
+
+<article class="slide" id="slide-33">
+  <h3><span class="no">Slide 33</span>pass@k：同一任务，不同模型解法各异</h3>
+  <figure>
+    <img src="slides/slide-33.png" alt="HumanEval 论文 pass@k 定义与 Table 1 结果" loading="lazy">
+    <figcaption>论文正文与 Table 1：pass@k 定义为对每题生成 n ≥ k 个样本（论文用 n = 200、k ≤ 100），统计通过样本数 c，计算无偏估计器 pass@k := E[1 − C(n−c,k)/C(n,k)]。Table 1（Codex、GPT-Neo 与 TabNine 的 HumanEval 结果；GPT-J pass@1 介于 Codex-85M 与 Codex-300M 之间）：GPT-Neo 125M — k=1: 0.75%、k=10: 1.88%、k=100: 2.97%；GPT-Neo 1.3B — 4.79%/7.47%/16.30%；GPT-Neo 2.7B — 6.41%/11.27%/21.37%；GPT-J 6B — 11.62%/15.74%/27.74%；TabNine — 2.58%/4.35%/7.59%；Codex-12M — 2.00%/3.62%/8.58%；Codex-25M — 3.21%/7.1%/12.89%；Codex-42M — 5.06%/8.8%/15.55%；Codex-85M — 8.22%/12.81%/22.4%；Codex-300M — 13.17%/20.37%/36.27%；Codex-679M — 16.22%/25.7%/40.95%；Codex-2.5B — 21.36%/35.42%/59.5%；Codex-12B — 28.81%/46.81%/72.31%。正文：Given the same task, coding agents don't consistently write the same solution。</figcaption>
+  </figure>
+  <p>执行式评估引入了新问题：<strong>面对同一任务，模型（智能体）不会始终写出同一个解</strong>。HumanEval 用 <strong>pass@k</strong> 处理：每题采样 n ≥ k 个样本（论文取 n=200、k≤100），统计通过单元测试的样本数 c，代入无偏估计器 <code>pass@k = E[1 − C(n−c,k)/C(n,k)]</code>。Table 1 的数字呈现清晰的规模效应：GPT-Neo 125M 的 pass@1 只有 0.75%，GPT-J 6B 到 11.62%，Codex-12B 达 28.81%；放宽到 pass@100，Codex-12B 高达 72.31%。「多采样几次里至少对一次」与「一次就对」是两种完全不同的能力，pass@k 把它们分开量化。</p>
+</article>
+
+<article class="slide" id="slide-34">
+  <h3><span class="no">Slide 34</span>观察 2：编码是交互式的</h3>
+  <figure>
+    <img src="slides/slide-34.png" alt="观察 2 过渡页" loading="lazy">
+    <figcaption>大字标题：Observation 2: Coding is interactive. Humans tackle code as a write → execute → revise loop. We should similarly evaluate LMs in a multi-turn loop w/ execution feedback.</figcaption>
+  </figure>
+  <p><strong>观察 2</strong>：编码本质上是<strong>交互式</strong>的。人类面对代码走的是「写 → 执行 → 修改」的循环，因此我们也应该在<strong>带执行反馈的多轮循环</strong>中评估 LM——一次生成定胜负的单轮评估，不符合真实编码的形态。</p>
+</article>
+
+<article class="slide" id="slide-35">
+  <h3><span class="no">Slide 35</span>此前的基准都是「函数补全」式</h3>
+  <figure>
+    <img src="slides/slide-35.png" alt="APPS 论文示例：h-index 题目、生成代码与测试用例" loading="lazy">
+    <figcaption>APPS（Hendrycks et al. 2021）Figure 1：左侧 Problem「H-Index：给定引用次数列表（含负整数），写出函数输出 h-index——最大的数 h 使得至少 h 篇论文各有至少 h 次引用；示例 Input [3,0,6,1,4] → Output 3」；中间 Generated Code <code>def h_index(counts): n=len(counts); if n&gt;0: counts.sort(); counts.reverse(); h=0; while h&lt;n and counts[h-1]&gt;=h: h+=1; return h; else: return 0</code>；右侧 Test Cases：输入 [1,4,1,4,2,1,3,5,6] 输出 4 ✓，输入 [1000,500,500,250,100,100,100,100,100,75,50,30,20,15,15,10,5,2,1] 输出 15 ✓。说明文字：评估框架含测试用例，共 10,000 道不同难度的代码生成题。正文：HumanEval, APPS, MBPP all evaluate models on function-completion style tasks。</figcaption>
+  </figure>
+  <p>然而此前的执行式基准——HumanEval、APPS、MBPP——都是<strong>函数补全（function-completion）</strong>式：一次性生成整个函数。slide 以 APPS（Hendrycks et al. 2021）为例展示其评估方式：h-index 题目 → 生成的排序+计数代码 → 两组输入输出测试（[1,4,1,4,2,1,3,5,6]→4、[1000,…,1]→15）全部通过。APPS 共 10,000 道不同难度的题。形式仍是「一次给答案」，交互循环还没进来。</p>
+</article>
+
+<article class="slide" id="slide-36">
+  <h3><span class="no">Slide 36</span>InterCode：把终端环境交给 LM 修改答案</h3>
+  <figure>
+    <img src="slides/slide-36.png" alt="论文《InterCode: Standardizing and Benchmarking Interactive Coding with Execution Feedback》标题页" loading="lazy">
+    <figcaption>《InterCode: Standardizing and Benchmarking Interactive Coding with Execution Feedback》，作者 John Yang、Akshara Prabhakar、Karthik Narasimhan、Shunyu Yao（Department of Computer Science, Princeton University）。正文：Instead of asking for a direct generation of the answer, let's apply the ReAct paradigm and give LM's a terminal environment to refine their answers。</figcaption>
+  </figure>
+  <p>转折点：<strong>InterCode</strong>（《InterCode: Standardizing and Benchmarking Interactive Coding with Execution Feedback》，John Yang、Akshara Prabhakar、Karthik Narasimhan、Shunyu Yao，Princeton）。思路是：不再要求模型直接一次生成答案，而是套用 ReAct 范式，<strong>给 LM 一个终端环境来修改（refine）自己的答案</strong>。</p>
+</article>
+
+<article class="slide" id="slide-37">
+  <h3><span class="no">Slide 37</span>InterCode 摘要：代码即动作，执行反馈即观察</h3>
+  <figure>
+    <img src="slides/slide-37.png" alt="InterCode 论文摘要摘录" loading="lazy">
+    <figcaption>摘要摘录（黄色高亮后半段）：「Humans write code in a fundamentally interactive manner and rely on constant execution feedback to correct errors, resolve ambiguities, and decompose tasks. While LLMs have recently exhibited promising coding capabilities, current coding benchmarks mostly consider a static instruction-to-code sequence transduction process, which has the potential for error propagation and a disconnect between the generated code and its final execution environment. To address this gap, we introduce InterCode, a lightweight, flexible, and easy-to-use framework of interactive coding as a standard reinforcement learning (RL) environment, with code as actions and execution feedback as observations.」</figcaption>
+  </figure>
+  <p>摘要原文点出痛点：现有编程基准大多是「静态的指令到代码序列转译」过程，容易发生错误传播，且生成的代码与其最终执行环境是脱节的。InterCode 的解法是把交互式编程标准化为一个标准的<strong>强化学习（RL）环境</strong>——<strong>代码作为动作（actions），执行反馈作为观察（observations）</strong>。框架轻量、灵活、易用。这句话把 ReAct 循环与 RL 环境接口正式对接起来。</p>
+</article>
+
+<article class="slide" id="slide-38">
+  <h3><span class="no">Slide 38</span>单轮（Single Turn）模式</h3>
+  <figure>
+    <img src="slides/slide-38.png" alt="InterCode 单轮评估流程图" loading="lazy">
+    <figcaption>Single Turn 流程：Initial Msg.（系统消息：「You are helping a user who is trying to do something in a MySQL DB. Respond with the correct SQL command…」）→ Question（用户问题：「What is the country code and first name…」）→ Agent 产出 Action &lt;action&gt; → Evaluate after first action（只评估第一个动作）。</figcaption>
+  </figure>
+  <p>InterCode 支持两种评估模式，先看保守的<strong>单轮（Single Turn）</strong>：系统消息设定场景（例如「你在帮一个用户在 MySQL 数据库里做操作，请回复正确的 SQL 命令」），用户提出具体问题（「国家代码和名字是什么…」），智能体给出一个动作，然后<strong>在第一个动作之后就立即评估</strong>。这本质上还是单发评估，只是把它放进了环境框架。</p>
+</article>
+
+<article class="slide" id="slide-39">
+  <h3><span class="no">Slide 39</span>多轮 ReAct 模式与环境组件</h3>
+  <figure>
+    <img src="slides/slide-39.png" alt="InterCode 的 ReAct 多轮流程与环境架构图" loading="lazy">
+    <figcaption>左侧 ReAct 流程：Initial Msg.（与 MySQL DB 用 SQL 交互，穿插 Thought、Action、Obs…）→ Question → Agent 输出 &lt;thought&gt;→&lt;action&gt; → Observation &lt;std. output&gt;，循环「Up to n times」，在最下方注释「Terminate when thought chain finishes or exceeds n turns」。右侧架构：Dockerfile + Dataset + Reward Func. 一起 init 出 Intercode Env.（包含 Execution Context、Execution Handler、Data Manager、Reward Function），Env 与 Agent 之间通过 step(action) → reward, observation, done, info 与 forward(query, observation) → action 交互。</figcaption>
+  </figure>
+  <p>真正的重头戏是<strong>多轮 ReAct 模式</strong>：智能体输出 <code>&lt;thought&gt;→&lt;action&gt;</code>，环境回以 <code>&lt;std. output&gt;</code> 作为观察，如此往复<strong>最多 n 轮</strong>，直到思维链完成或超过 n 轮才终止。右侧展示 InterCode 环境的工程组成：Dockerfile、Dataset、Reward Function 三件套 init 出 Intercode Env.（内含执行上下文、执行处理器、数据管理器、奖励函数），与 Agent 之间按 RL 接口交互——step(action) 返回 reward/observation/done/info，Agent 通过 forward(query, observation) 产生动作。</p>
+</article>
+
+<article class="slide" id="slide-40">
+  <h3><span class="no">Slide 40</span>多轮反馈全面提升成绩</h3>
+  <figure>
+    <img src="slides/slide-40.png" alt="InterCode-Bash 单轮与重试 10 次的成功率对比表" loading="lazy">
+    <figcaption>Table 3（InterCode-Bash：单轮 vs. 多轮（Try Again, n=10）在 4 个文件系统上的成功率，跨 4 个不同文件系统评估不相交的 Bash 指令集，最优加粗）：text-davinci-003 单轮 10.0/32.1/28.8/33.3/All 24.6 → 重试 30.0/52.8/32.2/44.4/All 38.7；gpt-3.5-turbo 30.0/39.6/33.3/37.0/34.5 → 45.0/49.1/45.0/48.1/46.5；gpt-4 25.0/37.7/36.7/40.7/34.0 → 41.7/47.2/51.7/59.2/48.5；text-bison-001 15.0/22.6/11.7/22.2/17.0 → 23.3/28.3/16.7/22.2/22.5；chat-bison-001 12.1/22.5/16.7/22.2/17.7 → 13.8/24.5/18.3/22.2/19.2；Vicuna-13B 10.0/24.5/18.3/7.4/16.0 → 15.0/35.8/25.0/22.2/24.5；StarChat-16B 15.5/22.6/13.3/22.2/17.7 → 17.2/30.2/21.7/29.6/23.7。正文：Models unilaterally perform better on all tasks when given an opportunity to write and debug their answers via the terminal。</figcaption>
+  </figure>
+  <p>效果如何？InterCode-Bash 的 Table 3 对比单轮与「允许重试 10 次（Try Again, n=10）」的成功率：<strong>所有模型无一例外全面提升</strong>。gpt-3.5-turbo 全局从 34.5% 升到 46.5%；gpt-4 从 34.0% 升到 48.5%（文件系统 4 上从 40.7% 升到 59.2%）；连最弱的 Vicuna-13B 也从 16.0% 升到 24.5%。slide 的结论词是 <em>unilaterally perform better</em>——只要给模型机会在终端里写并调试自己的答案，成绩一律上涨。执行反馈的价值就此坐实。</p>
+</article>
+
+<article class="slide" id="slide-41">
+  <h3><span class="no">Slide 41</span>成功率随交互轮数上升</h3>
+  <figure>
+    <img src="slides/slide-41.png" alt="InterCode-Bash 与 InterCode-SQL 成功率随轮数变化曲线" loading="lazy">
+    <figcaption>两张折线图，横轴为交互轮数（1–10），纵轴为成功率。(a) InterCode-Bash：gpt-4（蓝）从约 34 快速升至约 47–48，gpt-3.5（绿虚）从约 41 升至约 46，text-davinci-003（灰）从约 25 升至约 39 后持平，chat-bison-001、starchat、text-bison-001、vicuna 处于 17–24 区间。(b) InterCode-SQL：gpt-4 从约 10 一路陡升至约 74，gpt-3.5 从约 11 升至约 47，其余模型在 7–17 区间缓升。图例：chat-bison-001、gpt-3.5、gpt-4、starchat、text-bison-001、text-davinci-003、vicuna。</figcaption>
+  </figure>
+  <p>把「重试次数」展开成曲线：两个子图分别画 InterCode-Bash 与 InterCode-SQL 上七种模型的<strong>成功率随交互轮数（1–10 轮）</strong>变化。共同模式是<strong>前几轮收益最大</strong>：Bash 上 gpt-4 在约 2 轮内就从 34% 跳到 45%+，之后渐趋平台；SQL 上 gpt-4 的攀升更陡，从约 10% 一路涨到约 74%。越强的模型从交互中获益越大，且大多数收益在几轮内就兑现——多轮执行反馈不是锦上添花，而是主要增益来源。</p>
+</article>
+
+<article class="slide" id="slide-42">
+  <h3><span class="no">Slide 42</span>观察 3：现有问题没有反映真实世界的软件工程</h3>
+  <figure>
+    <img src="slides/slide-42.png" alt="观察 3 过渡页" loading="lazy">
+    <figcaption>大字标题：Observation 3: Existing problems don't really reflect meaningful, real-world SWE.</figcaption>
+  </figure>
+  <p><strong>观察 3</strong>：现有的题目并没有真正反映有意义的、真实世界的软件工程（SWE）。面试题答得再好，离「在真实仓库里修一个 issue」还有多远？接下来几页给出答案。</p>
+</article>
+
+<article class="slide" id="slide-43">
+  <h3><span class="no">Slide 43</span>折中承认：HumanEval 反映的只是「面试阶段」</h3>
+  <figure>
+    <img src="slides/slide-43.png" alt="LeetCode 第 3 题截图：最长无重复字符子串" loading="lazy">
+    <figcaption>LeetCode 截图：3. Longest Substring Without Repeating Characters（Medium），题面「给定字符串 s，找出不含重复字符的最长子串的长度」，示例 Input "abcabcbb" → Output 3（答案 "abc"，"bca"、"cab" 也正确）、Input "bbbb" → Output 1；右侧 Accepted 的 Java 滑动窗口解法（HashMap 记录字符位置，left/max 双指针）。正文：…ok technically HumanEval reflects the interview stage of real world coding。</figcaption>
+  </figure>
+  <p>先退一步承认：严格说，HumanEval 反映的是真实世界编码的「面试阶段」。slide 用 LeetCode 第 3 题（最长无重复字符子串，Medium）及其滑动窗口 Java 解法示意这类题目的形态——输入输出明确、算法清晰、环境只是编辑器。这是真实的编码活动，但只是它最轻量的切片。</p>
+</article>
+
+<article class="slide" id="slide-44">
+  <h3><span class="no">Slide 44</span>真实的软件工作长什么样：scikit-learn 代码库</h3>
+  <figure>
+    <img src="slides/slide-44.png" alt="scikit-learn 仓库依赖图与挑战清单" loading="lazy">
+    <figcaption>左侧为 scikit-learn/scikit-learn 仓库的包依赖网络图（大量模块节点与依赖边）。右侧两组列表——真实的代码库是什么样的：Large API of features（庞大的 API 特性面）、Complex dependency graph（复杂的依赖图）、Extensive documentation（海量文档）、Many maintainers, many more users（众多维护者、更多的用户）。那么挑战是什么：Loooooong Context（超长上下文）、Identifying bugs, areas to edit（定位 bug 与待改区域）、Understanding function relationships（理解函数间关系）、Following code structure + style（遵循代码结构与风格）、Different solutions = different implications（不同解法意味着不同后果）+ Many, many more! 正文：So what does real software work look like? Let's look at a codebase.</figcaption>
+  </figure>
+  <p>那真实软件工作什么样？slide 摆出 scikit-learn 仓库的依赖网络图，并列出它的特征：庞大的 API 面、复杂的依赖图、海量文档、众多维护者与更多的用户。由此带来的挑战：<strong>超长上下文</strong>（Loooooong Context）、定位 bug 与待改区域、理解函数间的关系、遵循代码结构与风格、以及「不同解法 = 不同后果」——远不止这些。一句话：真实编码不是一个函数，而是一个系统。</p>
+</article>
+
+<article class="slide" id="slide-45">
+  <h3><span class="no">Slide 45</span>案例：开源开发中的 issue–PR 配对</h3>
+  <figure>
+    <img src="slides/slide-45.png" alt="开源项目 issue #14363 与修复 PR 的时间线案例" loading="lazy">
+    <figcaption>OSS 开发案例：Open 状态的 Issue #14363「ascii.qdp assumes QDP cmds are upper case」——描述 QDP 文件中的命令按约定是大写的，ascii.qdp 对错误要求必须读 'READ SERR 1 2'，而 QDP 本身不区分大小写、可写 'read serr 1 2'。时间线上该 issue 位于 V.1.1 发布之后，随后一个 Merged 的 PR「Make ascii.qdp case insensitive」（Fixes #14363）修改了 astropy/io/ascii/qdp.py 中的 _parse_other_parameters 方法（返回 self._format_fields('Other Parameters', fields) 改为大小写不敏感的 use_perm 分支逻辑），之后是 V.1.2 发布。正文：So what does real software work look like? A case study of OSS development。</figcaption>
+  </figure>
+  <p>slide 给出开源（OSS）开发的真实案例：astropy 项目中，issue #14363 报告 <code>ascii.qdp</code> 假定 QDP 命令必须大写——而 QDP 本身并不区分大小写。随后一个 merged PR「Make ascii.qdp case insensitive」修复了它（顺带 Fixes #14363），改动落在 <code>astropy/io/ascii/qdp.py</code> 的解析逻辑上，整个过程横跨 V1.1 到 V1.2 两个版本。这就是真实软件工作：一个模糊的自然语言 bug 报告、一个大仓库、一个小而精准的补丁。</p>
+</article>
+
+<article class="slide" id="slide-46">
+  <h3><span class="no">Slide 46</span>把 issue–PR 对变成编程任务：SWE-bench</h3>
+  <figure>
+    <img src="slides/slide-46.png" alt="SWE-bench 任务构建流程图" loading="lazy">
+    <figcaption>SWE-bench Figure 1 [Jimenez et al., 2023]：Issue（data leak in GBDT due to warm start…）+ Codebase（sklearn/、examples/、README.rst、reqs.txt、setup.cfg、setup.py）→ Language Model → Generated PR（+20 −12；gradient_boosting.py、helper.py、utils）→ Unit Tests（Pre PR ✗ → Post PR ✓ 的 join_struct_col、vstack_struct_col、dstack_struct_col；前后均 ✓ 的 matrix_transform、euclidean_diff）。正文：Could we try converting these issue-PR pairs into a coding task?</figcaption>
+  </figure>
+  <p>于是问题来了：<strong>能不能把这些 issue–PR 配对直接变成编程任务？</strong>这正是 SWE-bench（Jimenez et al., 2023）做的事——本讲第 8 张 slide 已预演过它的管线：issue 文本 + 代码库快照交给模型，模型生成 patch（PR），用真实测试判分。真实仓库、真实 issue、真实测试——评估终于对齐了真实软件工程。</p>
+</article>
+
+<article class="slide" id="slide-47">
+  <h3><span class="no">Slide 47</span>SWE-bench 任务实例解剖</h3>
+  <figure>
+    <img src="slides/slide-47.png" alt="SWE-bench 单条任务实例：元数据、问题描述、测试补丁与黄金补丁" loading="lazy">
+    <figcaption>SWE-bench 实例（sympy/sympy）：Metadata——Repo: sympy/sympy，Instance ID: sympy__sympy-17022，Created At: Jun 9, 2019，Issue #s: [17006]，Pull Number: 17022，Base Commit: b6fbc76。Problem Statement：「在包含单位矩阵的表达式上使用 lambdify 会产生意外结果」——<code>a = MatrixSymbol('A', n, n)</code> 等示例代码，<code>f(a).printer._print</code> 把 Identity 矩阵解释为 Python 内建复数 1j。Test Patch（sympy/printing/tests/test_pycode.py）：新增 import MatrixSymbol/Identity 及断言 <code>assert f(A).doprint(Identity(A)) == "numpy.eye(n)"</code> 等；Gold Patch（sympy/printing/pycode.py）：<code>_print_Identity</code> 返回 <code>%s(***.eye(%d))</code> 相关实现并抛出 NotImplementedError 的分支。</figcaption>
+  </figure>
+  <p>一条 SWE-bench 任务实例长什么样？以 sympy 为例：元数据包括仓库名、实例 ID（sympy__sympy-17022）、创建时间（2019 年 6 月 9 日）、issue 号 [17006]、PR 号 17022、基线 commit（b6fbc76）。问题陈述是「lambdify 遇到单位矩阵时给出意外结果」（Identity 被误当复数 1j）。评估依据是 <strong>Test Patch</strong>（新增测试：断言打印 Identity 应得到 <code>numpy.eye(n)</code>），标准答案是 <strong>Gold Patch</strong>（给 pycode.py 增加 <code>_print_Identity</code>）。模型拿到的只有前两样——元数据、问题、测试补丁——要求自己产出补丁。</p>
+</article>
+
+<article class="slide" id="slide-48">
+  <h3><span class="no">Slide 48</span>SWE-bench 的规模统计</h3>
+  <figure>
+    <img src="slides/slide-48.png" alt="SWE-bench 任务分布饼图与统计表" loading="lazy">
+    <figcaption>Figure 3：SWE-bench 任务在 12 个开源 GitHub 仓库上的分布（括号内为任务数）——django (850)、sympy (386)、sphinx (187)、seaborn (22)、scikit-learn (229)、requests (44)、pytest (119)、pylint (57)、matplotlib (184)、flask (11)、astropy (95)、xarray (110)。Table 1（任务实例各属性的平均/最大值，未按仓库分组的微平均）：Issue Text 长度（词）平均 195.1、最大 4477；Codebase 非测试文件数平均 3010、最大 5890；非测试行数平均 438K、最大 886K；Gold Patch 编辑行数平均 32.8、最大 5888；编辑文件数平均 1.7、最大 31；编辑函数数平均 3、最大 36；Tests——Fail to Pass 平均 9.1、最大 1633；总数平均 120.8、最大 9459。</figcaption>
+  </figure>
+  <p>SWE-bench 的规模与难度：任务来自 12 个流行的开源 PyPI 包仓库——django 最多（850 条），其后是 sympy（386）、scikit-learn（229）、sphinx（187）、matplotlib（184）、astropy（95）、xarray（110）、pytest（119）等。统计表说明了为什么这比面试题难得多：<strong>issue 平均 195 个词、最长 4477 词</strong>；<strong>代码库平均 3010 个非测试文件、43.8 万行</strong>；黄金补丁平均只改 32.8 行（但最多改 5888 行）；每个实例平均有 9.1 个 Fail-to-Pass 测试、120.8 个总测试（最多 9459 个）。大海捞针，还要精确下针。</p>
+</article>
+
+<article class="slide" id="slide-49">
+  <h3><span class="no">Slide 49</span>模型在 SWE-bench 上非常吃力</h3>
+  <figure>
+    <img src="slides/slide-49.png" alt="SWE-bench 各模型解决率表与 Claude 2 按输入长度分桶的性能图" loading="lazy">
+    <figcaption>左表（SWE-bench：% Resolved 实际解决率 / % Apply 补丁至少能应用率）：Claude 3 Opus — 3.79% / 46.56%；Claude 2 — 1.97% / 43.07%；ChatGPT-3.5 — 0.17% / 26.33%；GPT-4-turbo — 1.31% / 26.90%；SWE-Llama 7b — 0.70% / 51.74%；SWE-Llama 13b — 0.70% / 53.62%。右图 Figure 5：Claude 2 在按总输入长度分桶（&lt;20K / 20K–50K / 50K–100K / &gt;100K）与仅按 issue 长度分桶（&lt;500 / 500–1K / 1K–2K / &gt;2K）划分的任务上的表现，Applied（橙柱）在各桶约为 10–50%，Resolved（蓝柱）普遍在 10% 以下；输入越长，解决率越低。正文：Models really struggle at this task。</figcaption>
+  </figure>
+  <p>模型在 SWE-bench 上的真实成绩非常惨淡：即使补丁「能应用上」（% Apply）的比例有 26–54%，真正<strong>解决问题的比例（% Resolved）</strong>最高也只有 Claude 3 Opus 的 3.79%——Claude 2 只有 1.97%，ChatGPT-3.5 仅 0.17%，SWE-Llama 7b/13b 均为 0.70%。Figure 5 补充了 Claude 2 按输入长度分桶的表现：输入越长，解决率越低。这一页是「评估倒逼智能体设计」的引信——分数这么低，怎么办？</p>
+</article>
+
+<article class="slide" id="slide-50">
+  <h3><span class="no">Slide 50</span>评估 Pt. 1 小结：2020 vs 2024</h3>
+  <figure>
+    <img src="slides/slide-50.png" alt="Evaluation Pt.1 Summary：起点与终点对比" loading="lazy">
+    <figcaption>Evaluation Pt. 1 Summary——Where we started (2020)：模型从自然语言提示直接生成程序；评估基于输出与参考之间的语义相似度。Where we got to (2024)：模型在终端环境里编写并开发自己的解法；评估基于输出是否通过一组隐藏单元测试。</figcaption>
+  </figure>
+  <p>评估（上）小结，一组漂亮的对照。<strong>起点（2020）</strong>：模型从自然语言提示直接生成程序，用输出与参考的语义相似度打分。<strong>终点（2024）</strong>：模型在终端环境里编写并迭代自己的解法，用一组隐藏单元测试判分。五年之间，评估形态被观察 1–3 彻底重塑；下一节轮到智能体设计登场。</p>
+</article>
+</section>
+
+<section class="chapter" id="agents">
+<h2 class="chapter-title">LMs that Code: Agents 编程智能体</h2>
+<p class="chapter-sub">Slide 51–73 · SWE-agent、ACI 与 2024–2026 的 scaffold 爆发</p>
+
+<article class="slide" id="slide-51">
+  <h3><span class="no">Slide 51</span>章节页：LMs that Code — Agents</h3>
+  <figure>
+    <img src="slides/slide-51.png" alt="章节过渡页：LMs that Code: Agents" loading="lazy">
+    <figcaption>章节过渡页，仅标题「LMs that Code: Agents」。</figcaption>
+  </figure>
+  <p>进入第四节：编程智能体。评估已经就位（终端 + 隐藏测试），这一节回答：什么样的系统设计能在这套评估上拿高分？</p>
+</article>
+
+<article class="slide" id="slide-52">
+  <h3><span class="no">Slide 52</span>新的问题变量：模型如何「触碰」环境</h3>
+  <figure>
+    <img src="slides/slide-52.png" alt="Agents 开场：2020 vs 2024 对照与 scaffold 问题" loading="lazy">
+    <figcaption>重复 2020/2024 对照（同 Slide 50），底部新增方框：Model performance is heavily influenced by <em>how</em> the model touches the environment. Can we design the <strong>scaffold</strong> middleware to improve performance?（模型性能很大程度上受「模型如何触碰环境」影响。我们能否设计 scaffold 中间件来提升性能？）</figcaption>
+  </figure>
+  <p>同一份 2020/2024 对照，加上新的关键提问：模型性能很大程度上取决于它<strong>如何触碰环境</strong>（<em>how</em> the model touches the environment）。能不能专门设计一层<strong>scaffold（脚手架）中间件</strong>来提升性能？这个问题定义了本节后面所有的系统设计工作。</p>
+</article>
+
+<article class="slide" id="slide-53">
+  <h3><span class="no">Slide 53</span>SWE-bench 最初的基线：RAG 式的 SWE-Llama</h3>
+  <figure>
+    <img src="slides/slide-53.png" alt="SWE-Llama 基线构建流程图" loading="lazy">
+    <figcaption>SWE-bench 最初基线：CodeLlama-Python 7/13b（Llama 2 在代码与 Python 上微调的版本）与 SWE-bench-train（37 个仓库、19000 个 issue–PR 对）汇入 Llamao 训练管线——LoRA 微调、序列最长 30K tokens、Flash Attention + 多 GPU 序列处理——产出 SWE-Llama 7b 与 SWE-Llama 13b（配羊驼插画）。正文：SWE-bench's initial baselines were a RAG based system. Given an issue, use a sparse retriever to identify relevant files, then have the model modify selected files。</figcaption>
+  </figure>
+  <p>先看 SWE-bench 官方最初的基线：<strong>一个 RAG（检索增强生成）系统</strong>。给定 issue，用稀疏检索器找出相关文件，再让模型修改选中的文件。基线模型 SWE-Llama（7b/13b）的构造：以 CodeLlama-Python 7/13b 为底座，用 SWE-bench-train（37 个仓库、19000 个 issue–PR 对）经 Llamao 管线做 LoRA 微调，序列最长 30K tokens，配合 Flash Attention 与多 GPU 序列处理。这是「工作流式（workflow-oriented）」的典型形态——后面会看到它与智能体路线的对照。</p>
+</article>
+
+<article class="slide" id="slide-54">
+  <h3><span class="no">Slide 54</span>为什么不直接把 GPT-4 插进终端？</h3>
+  <figure>
+    <img src="slides/slide-54.png" alt="GPT-4 直连终端的交互示例与问题框" loading="lazy">
+    <figcaption>左侧示例：Question「Find all text files in the testbed directory and subdirectories and concatenate them into a single file」，智能体依次执行 pwd → ls（Bash Env 返回 testbed dir1 dir2 dir3 hello.txt）→ find /testbed -type f -name '*.txt'… → submit。右侧方框：Simplest approach: 1. LM provides bash actions 2. Standard output given back to LM. But LMs struggle to make sense of raw terminal output. Humans rely tools like bash, VSCode, and vim to build software. But, LMs can't use them. Why? 正文：Why can't we just plug GPT-4 into the terminal?</figcaption>
+  </figure>
+  <p>既然环境是终端，为什么不直接把 GPT-4 插进去？最简做法是：LM 给出 bash 动作，标准输出原样回给 LM。左侧示例走通了「pwd → ls → find → submit」找文件并拼接的流程，但问题在于：<strong>LM 难以理解原始终端输出</strong>——一屏 <code>ls</code> 的原始文本对模型并不友好。人类依赖 bash、VSCode、vim 这些工具来构建软件，LM 却用不了它们。<strong>为什么？</strong>答案在下一页。</p>
+</article>
+
+<article class="slide" id="slide-55">
+  <h3><span class="no">Slide 55</span>LM 与人类软件用户的差异</h3>
+  <figure>
+    <img src="slides/slide-55.png" alt="LM 与人类用户的差异列表与 VS Code 截图" loading="lazy">
+    <figcaption>左侧列表：LMs differ from humans and software users——Take discrete steps in the environment（在环境中以离散步骤行动）、Sensitive to noisy input（对噪声输入敏感）、Can't rely on GUIs / visual information（无法依赖 GUI 与视觉信息）、BUT, they could benefit from many of the features that humans do（但它们本可以从人类的许多工具特性中受益）。右侧为 VS Code 编辑器截图（SWE-agent 仓库的 sweep.py 文件与内置终端）。</figcaption>
+  </figure>
+  <p>因为 <strong>LM 与人类软件用户不一样</strong>：它们在环境中以离散步骤行动、对噪声输入敏感、无法依赖 GUI 和视觉信息。但反过来，人类工具的许多特性（搜索、查看、定向编辑）本可以帮助它们。右侧的 VS Code 截图提醒我们：人类的工作台是精心设计的界面，而不是一个裸终端。这就引出了设计的核心思想——为 LM 定制一个「界面」。</p>
+</article>
+
+<article class="slide" id="slide-56">
+  <h3><span class="no">Slide 56</span>Introducing SWE-agent：把 InterCode 的 ReAct 循环用到 SWE-bench</h3>
+  <figure>
+    <img src="slides/slide-56.png" alt="SWE-agent 的 Agent-Computer Interface 示意图" loading="lazy">
+    <figcaption>SWE-agent 架构图 [Yang et al., 2024]：LM Agent（左）通过 Agent-Computer Interface（中）操作 Computer（右）。ACI 上通路为 LM-friendly commands——Navigate repo（导航仓库）、Search files（搜索文件）、Use file viewer（使用文件查看器）、Edit lines（编辑行）；下通路为 LM-friendly environment feedback。Computer 一侧为 Terminal 与 Filesystem（sklearn/、examples/、README.rst）。正文：Introducing SWE-agent: Let's take the ReAct-based loop for coding introduced by InterCode, and apply it to SWE-bench!</figcaption>
+  </figure>
+  <p>主角登场：<strong>SWE-agent</strong>——把 InterCode 引入的基于 ReAct 的编码循环，应用到 SWE-bench 上。架构与第 7 页的定义图一致：LM Agent 经由 <strong>Agent–Computer Interface（ACI）</strong>操作计算机。ACI 提供四类对 LM 友好的命令——导航仓库、搜索文件、使用文件查看器、编辑行——以及专门设计的、对 LM 友好的环境反馈格式。这就是对 Slide 52 提问的回答：为 LM 设计一层「人机界面」式的中间件。</p>
+</article>
+
+<article class="slide" id="slide-57">
+  <h3><span class="no">Slide 57</span>术语统一：ACI = Harness = Scaffold = Agent</h3>
+  <figure>
+    <img src="slides/slide-57.png" alt="术语等价说明与 SWE-agent 架构图" loading="lazy">
+    <figcaption>同一张 SWE-agent 架构图，上方新增文字："Agent Computer Interface", "Harness", "Scaffold", "Agent" ≈ These terms refer to same thing, an interface facilitating how LMs interact with a terminal environment.（这些术语指同一件事：一个帮助 LM 与终端环境交互的接口。）</figcaption>
+  </figure>
+  <p>术语澄清页：文献里的「Agent Computer Interface（ACI）」「Harness」「Scaffold」「Agent」这四个词指的<strong>是同一件事</strong>——一个帮助 LM 与终端环境交互的接口。读论文时不必被名词绕晕：它们都是「LM 与终端之间的中间件」这一层。此后本讲统一使用 scaffold 一词。</p>
+</article>
+
+<article class="slide" id="slide-58">
+  <h3><span class="no">Slide 58</span>为什么裸 bash 不行（1）：编辑与报错</h3>
+  <figure>
+    <img src="slides/slide-58.png" alt="Bash-Only 策略的失败模式：编辑与 linting 对比" loading="lazy">
+    <figcaption>以 sympy issue「Cannot parse Greek characters (and possibly others) in parse_mathematica…」为例：左侧 Bash-Only Strategy——智能体先 <code>cat parsing/mathematica.py</code> 查看文件（import re、from itertools import product 等，10/5 行 omitted），再尝试用 <code>sed -i 's/…/…/' mathematica.py</code> 做正则替换，最终「Agent struggles with editing to no avail…」；失败模式标注：(1) No std. out：不确定性；(2) cat floods context window（cat 淹没上下文窗口）；(3) LM must track many states（如 line #s、pre/post-edit）。右侧对比 Edit Function 方案（<code>$ edit 1055:1058 [Code Snippet] end_of_edit</code>）下的 No Linting（显示 1053–1062 行的 _atom_conversions 字典）与 With Linting（绿色反馈：「Your proposed edit has introduced new syntax error(s): E999 IndentationError…How your edit would have looked if applied…Your changes have NOT been applied. Fix your edit command and try again.」——"LM-centric" edit = (1) Show pre/post-edit (2) Prevent errors）。</figcaption>
+  </figure>
+  <p>为什么 InterCode 式的裸 bash（模型给 bash → 拿标准输出）在 SWE-bench 上不够？第一组失败模式围绕<strong>编辑</strong>。Bash-only 策略里，模型用 <code>cat</code> 读文件（输出淹没上下文窗口）、用 <code>sed</code> 正则替换做编辑（不确定、无法追踪行号与编辑前后状态），屡试屡败。改进方向是专门的 <code>edit</code> 命令加上<strong>linting（语法检查）</strong>：编辑后立即回报「你的修改引入了 E999 IndentationError」、展示「如果应用的话修改会是什么样」，并明确「修改未被应用，请修正编辑命令重试」——所谓「LM 中心」的编辑设计：(1) 展示编辑前/后代码，(2) 防错于未然。</p>
+</article>
+
+<article class="slide" id="slide-59">
+  <h3><span class="no">Slide 59</span>为什么裸 bash 不行（2）：搜索</h3>
+  <figure>
+    <img src="slides/slide-59.png" alt="搜索策略对比：Bash-Only、Search V1、Search V2" loading="lazy">
+    <figcaption>以 pvlib issue「It should be impossible to instantiate a PVSystem with no Arrays…」为例，三种搜索策略对比。Bash-Only Strategies（红框）：先 ls 列目录（benchmarks/ setup.cfg docs/ versioner.py pvlib/ README.md setup.py），cd 进 pvlib/；失败模式：(1) 重复 ls + cd（2 次 grep、find，搜索结果数量极大）。Search V1（黄框）：用 <code>search_all "PVSystem"</code>，结果 [Result 1/15 (Line 70)] [File: pvlib/pvsystem.py (3095 lines total)]、22:#: a dict of required pa…、23: DC_MODEL_PARAMS = {…、24: 'sapm': {…（其余 97 行省略）；智能体继续 do next 逐条翻阅直到穷尽所有搜索结果。Search V2（绿框）：<code>search_dir "class PVSystem"</code> → Found 1 matches for "class PVSystem" in /pvlib/pvlib-python/pvlib/pvsystem.py (1 matches)，定位到 pvlib/pvsystem.py 后 open；"LM-centric" search = (1) Show all results in single output (2) Tell agent to retry if too many results。</figcaption>
+  </figure>
+  <p>第二组失败模式围绕<strong>搜索</strong>。Bash-only 用 <code>ls</code> + <code>cd</code> + <code>grep</code>/<code>find</code> 反复横跳，搜索结果量大且分散。Search V1 用 <code>search_all "PVSystem"</code>，但结果一条条翻（do next 逐页），要翻 15 条结果、处理 3095 行的文件，来回浪费轮次。Search V2 的设计则是「LM 中心」的搜索：<code>search_dir "class PVSystem"</code> 在单条输出里给出全部匹配（找到 pvsystem.py 中 1 处），并约定「结果太多时提示 agent 换更精确的查询重试」。对比三列可以看到：同样的模型能力，接口设计不同，效率天差地别。</p>
+</article>
+
+<article class="slide" id="slide-60">
+  <h3><span class="no">Slide 60</span>级联失败与上下文管理</h3>
+  <figure>
+    <img src="slides/slide-60.png" alt="上下文管理策略与 SWE-agent prompt 结构示意图" loading="lazy">
+    <figcaption>右侧为 SWE-agent 的 prompt 历史结构：System Prompt（描述设定、提供指令、展示命令文档）→ Demonstration（展示一条完整成功轨迹）→ Issue statement → 之后的 Thought/Action 与 Collapsed Response 交替，其中 Malformed Thought/Action 一行被标注「Old Format Errors Are Removed」（旧格式错误被移除）、旧观察标注「Old Observations Are Collapsed」（旧观察被折叠）、Empty Response 一行标注「Notify The Model Explicitly When No Output is Produced」（无输出时显式通知模型），最后 Environment Response → Submit → Patch File（sqlfluff/rules/L060.py 的 diff）。左侧文字：LMs (Claude 3 Opus, GPT 4-Turbo) often exhibit "cascading" failures. Early investigations around context management as an intervention to prevent such error modes. Removing errant actions from the history seemed to help model performance.</figcaption>
+  </figure>
+  <p>第三个失败源：<strong>级联（cascading）失败</strong>。Claude 3 Opus、GPT-4-Turbo 这类模型一旦在历史中犯了一个格式错误，往往接二连三出错。早期的干预手段是<strong>上下文管理（context management）</strong>——从历史中移除出错的动作似乎有助于模型表现。右侧展示 SWE-agent 的 prompt 历史设计：系统提示 + 一条完整成功的 Demonstration 轨迹 + issue 陈述；此后的历史中，旧格式错误被移除、旧观察被折叠（Collapsed Response）、模型没产生输出时被显式通知（Empty Response 处标注），最后以环境响应、submit 与补丁 diff 收尾。历史不是流水账，而是精心修剪过的上下文。</p>
+</article>
+
+<article class="slide" id="slide-61">
+  <h3><span class="no">Slide 61</span>SWE-agent 主结果：大幅刷新 SWE-bench</h3>
+  <figure>
+    <img src="slides/slide-61.png" alt="SWE-agent 在 SWE-bench 与 SWE-bench Lite 上的主结果表" loading="lazy">
+    <figcaption>Table 1（SWE-agent 在 SWE-bench 测试集 full 与 Lite 两个划分上的主结果；对比 SWE-agent、Basic CLI 与 SWE-bench 建立的 RAG 三种设置）：RAG——GPT-4 Turbo：% Resolved 1.31 / $ Avg. Cost 0.13，Lite 2.67 / 0.13；Claude 3 Opus：3.79 / 0.25，Lite 4.33 / 0.25。Shell-only agent（w/o Demonstration 行单列）——GPT-4 Turbo：Lite 11.00 / 1.46；w/o Demonstration：Lite 7.33 / 0.79。SWE-agent——GPT-4 Turbo：<strong>12.47</strong> / 1.59，Lite <strong>18.00</strong> / 1.67；Claude 3 Opus：10.46 / 2.59，Lite 13.00 / 2.18。正文：Performance improvements echo the boosts that InterCode surfaced for models。</figcaption>
+  </figure>
+  <p>scaffold 的收益有多大？SWE-agent 主结果表（Table 1）：同样是 GPT-4 Turbo，RAG 式基线只解决 1.31%（Lite 2.67%），而 <strong>SWE-agent 达到 12.47%（Lite 18.00%）</strong>——近十倍提升；Claude 3 Opus 也从 3.79% 升到 10.46%（Lite 13.00%）。对照组同样有信息量：只给裸 shell 的 Shell-only agent（GPT-4 Turbo）为 11.00%（Lite），去掉 demonstration 轨迹示例后降到 7.33%——说明 ACI 之外，示范轨迹也贡献了实实在在的分数。每次解决的平均成本约 1.6–2.6 美元。性能提升与 InterCode 当年的结论遥相呼应：好的接口 + 交互反馈 = 更强的模型表现。</p>
+</article>
+
+<article class="slide" id="slide-62">
+  <h3><span class="no">Slide 62</span>消融实验：每个设计选择都能量化</h3>
+  <figure>
+    <img src="slides/slide-62.png" alt="SWE-bench Lite 上 SWE-agent 接口消融表" loading="lazy">
+    <figcaption>Table 3（SWE-bench Lite 上对 SWE-agent 接口的消融，排名图标为完整 SWE-agent；搜索与编辑的不同方案见论文 Figures 5、6；同时验证文件查看器窗口大小与上下文管理策略的影响）：Editor——edit action 15.0（↓3.0）、w/ linting 🐮 18.0、No edit 10.3（↓7.7）；Search——Summarized 🐮 18.0、Iterative 12.0（↓6.0）、No search 15.7（↓2.3）；File Viewer——30 lines 14.3（↓3.7）、100 lines 🐮 18.0、Full file 12.7（↓5.3）；Context——Last 5 Obs. 🐮 18.0、Full history 15.0（↓3.0）、w/o demo. 16.3（↓1.7）。</figcaption>
+  </figure>
+  <p>ACI 的每个设计选择都可以消融量化（Table 3，SWE-bench Lite，满分设定 18.0%）。<strong>编辑器</strong>：带 linting 的 edit 18.0%，裸 edit action 掉到 15.0%（↓3.0），完全不许 edit 只有 10.3%（↓7.7）；<strong>搜索</strong>：汇总式（Summarized）18.0%，逐条迭代式掉 6 个点到 12.0%，不给搜索工具掉 2.3 个点；<strong>文件查看器</strong>：100 行窗口 18.0%，30 行窗口 ↓3.7，整个文件全给反而 ↓5.3——不是信息越多越好；<strong>上下文</strong>：只保留最近 5 条观察 18.0%，完整历史 ↓3.0，去掉示范轨迹 ↓1.7。结论：scaffold 不是玄学，而是一组可度量、可优化的工程决策。</p>
+</article>
+
+<article class="slide" id="slide-63">
+  <h3><span class="no">Slide 63</span>轨迹分析：模型行为与失败模式</h3>
+  <figure>
+    <img src="slides/slide-63.png" alt="SWE-agent 动作频率图与失败模式饼图" loading="lazy">
+    <figcaption>Figure 7：SWE-agent（GPT-4）在 SWE-bench 完整测试集 286 条轨迹中各轮动作的调用频率——柱状图横轴为轮次（0–36），动作类别包括 search_dir、search_file、find_file、find、find、create、edit、exit_cost、submit、open、scroll_up、scroll_down、goto、python3、python、pytest 等；前几轮动作最密集，长尾轨迹可延伸到 30+ 轮。Figure 8：未解决任务上 SWE-agent（GPT-4 Turbo）轨迹的失败模式分布（用 LM 按论文 Table 9 的类别自动标注）——Incorrect Implementation 39.9%、Failed to Recover From Edit 23.4%、Failed to Find Relevant File 13.9%、Overly Specific Implementation 12.1%、Gave Up Prematurely 4.8%、Ran Out Of Time 3.4%、Can't Reproduce 2.4%。</figcaption>
+  </figure>
+  <p>对 286 条轨迹的分析揭示了模型行为。Figure 7：动作频率随轮次衰减，前期以 search_dir、search_file、find 为主，中后期集中为 edit、python、pytest、submit，长尾轨迹可达 30+ 轮。Figure 8：失败模式的自动标注分布——<strong>39.9% 是「实现不正确」</strong>（模型自认为修好了），23.4% 是「无法从编辑错误中恢复」，13.9% 没找到相关文件，12.1% 实现过于特化，4.8% 过早放弃，3.4% 超时，2.4% 无法复现。一半以上的失败（39.9% + 23.4% + 12.1%）指向「写代码」环节而非「找代码」环节——这为后续工作指明了改进方向。</p>
+</article>
+
+<article class="slide" id="slide-64">
+  <h3><span class="no">Slide 64</span>[2024–now] scaffold 创新的爆发</h3>
+  <figure>
+    <img src="slides/slide-64.png" alt="SWE-Bench Verified 排行榜进度图（LLMStats）" loading="lazy">
+    <figcaption>SWE-Bench Verified（LLMStats 截图）：交互式时间线展示模型性能演化（Progress Over Time），横轴时间从 2024 年 10 月前后延伸至 2026 年，绿/紫点为各模型得分，蓝线为 SOTA 进步阶梯，从约 50% 一路爬升到接近 80%；右侧面板显示类别 Software Engineering / Code、语言 Python、指标 % Solved、验证 Verified（人工验证 117）、状态 Unverified 条目等，条目为论文《SWE-bench: Can Language Models Resolve Real-World Github Issues?》（Jimenez、Yang 等，NeurIPS Datasets and Benchmarks Track）与说明文字「Language models have multiplied in utility as their effectiveness on useful, day-to-day tasks like writing and iterating on code has increased. We find that real-world software engineering is a rich, …」。出处标注 LLMStats。</figcaption>
+  </figure>
+  <p><strong>2024 年至今</strong>：scaffold 创新随即爆发——性能更好、成本更低、工具更先进。slide 用 LLMStats 的 SWE-Bench Verified 排行榜截图展示这条曲线：SOTA 从 2024 年下半年的约 50% 一路阶梯式爬升到 2026 年的接近 80%。排行榜本身也成了这个领域的心电图。</p>
+</article>
+
+<article class="slide" id="slide-65">
+  <h3><span class="no">Slide 65</span>2025 年中：几乎所有 AI 编程系统都是智能体了</h3>
+  <figure>
+    <img src="slides/slide-65.png" alt="过渡文字页：2024-2025 系统形态的转变" loading="lazy">
+    <figcaption>大字文字页：In 2024 - early 2025, researchers continue to pursue both agent-based and workflow-based systems. By mid 2025, essentially all AI coding systems are agent based.（2024 到 2025 年初，研究者同时推进智能体式与工作流式系统；到 2025 年年中，几乎所有 AI 编程系统都是智能体式的。）</figcaption>
+  </figure>
+  <p>一条重要的时间线判断：2024 到 2025 年初，<strong>智能体式（agent-based）与工作流式（workflow-based）</strong>两条路线并存推进；到 <strong>2025 年年中，几乎所有 AI 编程系统都是智能体式的</strong>。范式之争在两年内尘埃落定。接下来几页看这条演化线上几个标志性的系统。</p>
+</article>
+
+<article class="slide" id="slide-66">
+  <h3><span class="no">Slide 66</span>AutoCodeRover：保留 RAG 思想、但强约束搜索</h3>
+  <figure>
+    <img src="slides/slide-66.png" alt="AutoCodeRover 的两阶段工作流图" loading="lazy">
+    <figcaption>AutoCodeRover（Zhang et al. 2024）Figure 2（Overall workflow）：Problem Statement → Context retrieval stage（上下文检索阶段）：「Collect context by invoking APIs.」→ API invocations →「Results of the invocations: …」→ Context analysis，循环至 sufficient? 判断为 Yes → Buggy locations；随后 Patch generation stage（补丁生成阶段）：「Code at buggy location: … Please write patch.」→ Patch generation，「Patch cannot be applied to program. Please try again.」循环，Can be applied? 为 Yes → Final patch。正文：AutoCodeRover (Zhang et al. 2024), remains a more RAG oriented approach, but heavily constrains the search。</figcaption>
+  </figure>
+  <p>第一个后继系统 <strong>AutoCodeRover</strong>（Zhang et al. 2024）：它仍然偏 RAG 导向，但<strong>对搜索施加了强约束</strong>。工作流分两阶段：<strong>上下文检索阶段</strong>——通过调用 API 收集上下文、分析结果，循环直到「上下文足够？」判定为是，产出 bug 位置；<strong>补丁生成阶段</strong>——在 bug 位置上生成补丁，若补丁无法应用则反馈「请重试」，直到可应用，产出最终补丁。相比自由 agent，它用结构化流程换取了稳定性与效率。</p>
+</article>
+
+<article class="slide" id="slide-67">
+  <h3><span class="no">Slide 67</span>OpenHands：coding agent 是不是 general agent？</h3>
+  <figure>
+    <img src="slides/slide-67.png" alt="OpenHands 论文页面与架构图" loading="lazy">
+    <figcaption>《OpenHands: An Open Platform for AI Software Developers as Generalist Agents》（Xingyao Wang 等，UIUC、CMU、UC Berkeley、Contextual AI、KAUST、ANU、HCMUT、Abeba AI、All Hands AI），右侧 Figure 2：OpenHands 由三大组件构成——1) Agent abstraction（社区可贡献不同的 agent 实现，Agent 基于 Event History 产生新 Action）；2) Event stream（以动作与观察的历史追踪一切，multi-turn User-Agent Interaction，事件含 message/from/to 等结构，Observation 中含 content、agent、observation、extras 等字段，Action 与 Observation 部分被折叠显示）；3) Runtime（把所有动作执行为观察——Docker Sandbox、Action Execution API、Jupyter Python Server、Bash Shell、Browser，AgentRuntime 里运行 Action Execution Server）。左下 Table 2（Evaluation benchmarks in OpenHands）：Software 类——SWE-bench（modified software）、HumanEvalFix、GitLab?（代码生成）、Aider-Bench（代码编辑）、BioCoder（生物编码）、ToolQA、TheAgentCompany（真实世界任务）；Web 类——WebArena、VisualWebArena（目标导航、浏览、约束执行）、GAIA（工具使用、多模态）；Misc. Assistants 类——AgentBench（操作系统、数据库、知识图谱）、Collaborative Agent Arena（协同）、Mind2Web 2（多模态）、BrowseComp（浏览）、BudgetBench（策略与预算规划）。正文：OpenHands (Wang et al. 2024) is SWE-agent-esque, with a thorough study of a broader toolkit + more expansive evaluation. Coding agents = general agents?</figcaption>
+  </figure>
+  <p><strong>OpenHands</strong>（Wang et al. 2024）：一个 SWE-agent 风格的开源平台，但研究了更广的工具集、做了更 expansive 的评估——并抛出问题：<strong>coding agent 就是 general agent 吗？</strong>架构上三大组件：Agent 抽象（社区可贡献不同实现，基于事件历史产生新动作）、Event Stream（以动作与观察的历史记录一切）、Runtime（Docker 沙箱、Jupyter、Bash、浏览器等，把动作执行为观察）。评估远超 SWE-bench：软件类有 HumanEvalFix、Aider-Bench、BioCoder、TheAgentCompany 等，还有 WebArena、GAIA、AgentBench 等 web 与助手类基准——用行动回答「编程智能体可以泛化」。</p>
+</article>
+
+<article class="slide" id="slide-68">
+  <h3><span class="no">Slide 68</span>Agentless：把决策全部去掉，照样有竞争力</h3>
+  <figure>
+    <img src="slides/slide-68.png" alt="AGENTLESS 论文页面与三阶段流程图" loading="lazy">
+    <figcaption>《AGENTLESS: Demystifying LLM-based Software Engineering Agents》（Chunqiu Steven Xia*、Yinlin Deng*、Soren Dunn、Lingming Zhang，University of Illinois Urbana-Champaign）。Figure 1（Overview of AGENTLESS）：左侧 Codebase 经「1. Repo structure（目录结构树）」→ 定位到 File（general/localize…）→ 2. 定位到 Class &amp; Functions（如 class = Generator, Function = execfile.py）→ 3. 定位到 Edit locations（lines = 126–132 等）；下方 Generate Reproduce Tests（test.py）→ Hierarchical Repair（patch.py）→ 9. Generate Patches → Patch Validation（LLM Embedding, Replica）→ Submitted Patch。正文：Agentless (Xia et al. 2024): Where SWE-agent lets the model decide every step, Agentless removes the decisions entirely (localize → repair → validate) and stays competitive at a fraction of the cost。</figcaption>
+  </figure>
+  <p>一个耐人寻味的反例：<strong>Agentless</strong>（Xia et al. 2024）——名字就是立场，「无智能体」。SWE-agent 让模型决定每一步，Agentless 则<strong>把决策完全移除</strong>，固定为三段式流程：定位（localize：仓库结构 → 文件 → 类与函数 → 编辑行）→ 修复（repair：生成复现测试、层次化修复）→ 验证（validate）。结果它<strong>以零头的成本保持了竞争力</strong>。这篇工作是「scaffold 到底值不值得」讨论的最佳注脚——也是向 mini-SWE-agent 反转的伏笔。</p>
+</article>
+
+<article class="slide" id="slide-69">
+  <h3><span class="no">Slide 69</span>SWE-Search：用树搜索探索多条轨迹</h3>
+  <figure>
+    <img src="slides/slide-69.png" alt="SWE-Search 论文页面与 MCTS 示意图" loading="lazy">
+    <figcaption>《SWE-Search: Enhancing Software Agents with Monte Carlo Tree Search and Iterative Refinement》（Antonis Antoniades¹、Albert Örwall²、Ke Xuan Zhang³、Yuxiao Xiao³、Anirudh Goyal³、William Wang 等；¹University of California, Santa Barbara、²KTH Royal Institute of Technology、³Carnegie Mellon University、⁴National University of Singapore、⁵MIT）。Table 1（Resolve Rate Comparison, SWE-bench Lite）：GPT-4o——Moatless-v0.0.2 24.3 / Moatless-Adapted 25.7 / SWE-Search 31.0 / % Δ +17%；GPT-4o-mini——– / 13.0 / 17.0 / +24%；Qwen-2.5-72b-Instruct——– / 18.0 / 24.7 / +21%；Deepseek-V2.5——– / 16.3 / 21.0 / +22%；Llama-3.1-70b-Instruct——– / 13.6 / 17.7 / +21%；Mean % Δ +23。Figure 1（SWE-Search Overview）：Expansion 阶段——Parent Node、Sibling Action、Highlight Diff (value + feedback) 经 LLM (Action Agent) 扩展出 Alternative Action，Tree Search 图中节点用 Backup（Improving Feedback ↑/Constant Feedback →/Worsening Feedback ↓）、Start Node、High Value Node、Low Value Node、Unexplored Node、Rewind 标注；Evaluation 阶段——State → Execute Action → Next File Traversal Step / Unit Specification Generation → Query → LLM (Value Agent) → Quantitative Value Estimation &amp; Qualitative Explanation。正文：SWE-search (Antoniades et al. 2024): Where SWE-agent commits to a single trajectory, SWE-Search explores many with tree search and backtracks from dead ends, spending more compute at test time for better results。</figcaption>
+  </figure>
+  <p><strong>SWE-Search</strong>（Antoniades et al. 2024）把「测试时多花算力」带入编码智能体：SWE-agent 只走一条轨迹，SWE-Search 用<strong>蒙特卡洛树搜索（MCTS）</strong>同时探索多条轨迹、从死胡同回溯（rewind）。SWE-bench Lite 上的提升全面且稳定：GPT-4o 从 24.3/25.7 升到 31.0（+17%），GPT-4o-mini +24%，Qwen-2.5-72b +21%，Deepseek-V2.5 +22%，Llama-3.1-70b +21%，平均提升 +23%。机制上由 Action Agent 扩展节点、Value Agent 给出定量估值与定性解释，决定前进还是回溯。</p>
+</article>
+
+<article class="slide" id="slide-70">
+  <h3><span class="no">Slide 70</span>mini-SWE-agent：100 行裸 bash 就够了</h3>
+  <figure>
+    <img src="slides/slide-70.png" alt="mini-SWE-agent 网站截图" loading="lazy">
+    <figcaption>mini-SWE-agent 官网截图：logo 与标语「The 100 line AI agent that's actually useful」，徽章 SLACK / GITHUB v2.4.x / PYPI v2.4.x，黄色提示「This is mini-swe-agent v2，阅读 migration guide…」；文案：「In 2024, SWE-bench &amp; SWE-agent helped kickstart the coding agent revolution. We now ask: What if our agent was 100x simpler, and still worked nearly as well?」右侧特性列表：Widely adopted——被 Meta、NVIDIA、Essential AI、IBM、Nebius、Anyscale、Princeton、Stanford 等使用；Minimal——仅 100 行 python（加上每个 env/model/script 共 +100 行），无花哨依赖；Performant——在 SWE-bench verified 上得分 &gt;74%，启动比 Claude Code 快得多；Deployable——支持本地环境、docker/podman、singularity/apptainer、bubblewrap、concat 等；Compatible——通过 litellm、openrouter、portkey 等支持所有模型，支持 /completion 与 /response 端点、交错思考等；Built by the Princeton &amp; Stanford team behind SWE-bench、SWE-agent 等；Tested——coverage 96%+。正文：mini-SWE-agent (Lieret et al. 2025): Where SWE-agent argued that LMs need a custom interface, mini-SWE-agent shows that once models are strong enough, about 100 lines of bash-only scaffold is enough. Back to InterCode!</figcaption>
+  </figure>
+  <p>历史的螺旋上升：<strong>mini-SWE-agent</strong>（Lieret et al. 2025）。SWE-agent 当年论证「LM 需要定制接口」，mini-SWE-agent 则展示：一旦模型足够强，<strong>约 100 行、只有 bash 的 scaffold 就够了</strong>——slide 的评语是「Back to InterCode!」（绕回了 InterCode 的极简形态）。官网数据：仅 100 行 Python（env/model/script 各 +100 行），SWE-bench Verified 得分 &gt;74%，被 Meta、NVIDIA、IBM、Princeton、Stanford 等广泛采用，由 SWE-bench 与 SWE-agent 的 Princeton &amp; Stanford 团队打造。模型变强后，scaffold 从繁复回到极简。</p>
+</article>
+
+<article class="slide" id="slide-71">
+  <h3><span class="no">Slide 71</span>live-SWE-agent：模型现场合成自己的工具</h3>
+  <figure>
+    <img src="slides/slide-71.png" alt="LIVE-SWE-agent 论文页面与自我演化流程图" loading="lazy">
+    <figcaption>《LIVE-SWE-AGENT: Can Software Engineering Agents Self-Evolve on the Fly?》（Chunqiu Steven Xia、Zhe Wang、Yan Yan¹、Yuxiang Wei、Lingming Zhang；University of Illinois Urbana-Champaign）。Figure 2（Overview of LIVE-SWE-AGENT）：Issue Description + Project Codebase → 1. Agent（Tools：agent_template/ 列表如 edit.sh、find.sh、grep.sh、list_dir、setup_env、submit、run_tests、test.sh 等，右侧标注 Changes 可保存）→ 2. REFLECT: 读取并理解 issue，检查是否已有能帮助你的工具，若没有则现场写工具 → 3. Feedback（环境输出 ent file_o.py、python test_uv.py、grep -n -x 等）→ 4. Environment（testbed 中 file_o.py、file_1.py、setup.py、ent.sh）→ 5. 循环 → submitted patch（+12 −20）。左侧两张柱状图：live-SWE-agent 在 SWE-bench Verified 与 SWE-Bench Pro 两个基准上、以 Base Scaffolds / Front-tier 两类底座模型配置的得分对比（提交补丁示例为 +12 −20）。正文：live-SWE-agent (Xia et al. 2025), built on top of mini-SWE-agent, shows that models can even start synthesizing their own tools on the fly。</figcaption>
+  </figure>
+  <p>更进一步的演化：<strong>live-SWE-agent</strong>（Xia et al. 2025），构建在 mini-SWE-agent 之上，论文副标题直白发问「软件工程智能体能否即时自我演化？」——答案是：模型甚至可以<strong>现场合成自己的工具</strong>。流程（Figure 2）：Agent 读 issue 后先 REFLECT——检查现有工具集（edit.sh、find.sh、grep.sh、run_tests 等）是否够用，不够就自己写一个 Custom Tool 存进工具库，再与环境反馈循环，最后提交 patch。左侧柱状图显示其在 SWE-bench Verified 与 SWE-Bench Pro 上与开源/一线系统的对比成绩。scaffold 的下一个前沿：让 scaffold 本身由模型生成。</p>
+</article>
+
+<article class="slide" id="slide-72">
+  <h3><span class="no">Slide 72</span>产业跟进：Devin、Claude 4 与各家模型分数</h3>
+  <figure>
+    <img src="slides/slide-72.png" alt="Devin 发布帖、Factory 广告、SWE-bench Verified 各模型柱状图与模型评测分数表" loading="lazy">
+    <figcaption>四张素材拼贴：(1) Cognition 发布帖「Meet Devin, The First AI Software Engineer」——Devin 是新的 SWE-Bench SOTA，通过了主流 AI 公司的工程实践面试，并在 Upwork 上完成了真实工作；Devin 是用自己的 shell、代码编辑器与网页浏览器解决工程任务的自主智能体，在要求 AI 解决真实开源项目 GitHub issue 的 SWE-Bench 上无辅助正确解决 13.86% 的 issue，远超此前 SOTA 的无辅助 1.96% / 辅助 4.80%，配有演示视频；(2) Factory 帖子「BUILD YOUR SOFTWARE FACTORY」与「Introducing Composer 2.0：Our first coding model. And the best way to code with agents.」；(3) 柱状图「Software engineering — SWE-bench verified」：对比 Claude 4 系列、Sonnet 4/4.5、Opus 4.1/4.5、GPT-4.1、Gemini 2.5 Pro 的准确率（约 48.9%–80.9% 区间），说明文字「Claude 4 models lead on SWE-bench verified, a benchmark for performance on real software engineering tasks. See appendix for more methodology.」；(4) 黑底「Model evaluation scores」表与底部基准对照表——Terminal Bench 2.0（Agentic terminal coding，Terminus Target）：Gemini 3 Pro 54.2%、Gemini 2.5 Pro 32.6%、Claude Sonnet 4.5 42.8%、GPT-5.1 47.6%；SWE-Bench Verified（Agentic coding，Highest ceiling）：Gemini 3 Pro 76.2%、Gemini 2.5 Pro 59.6%、Claude Sonnet 4.5 77.2%、GPT-5.1 76.3%。正文：[2024 - now] SWE-bench gains correlated with improved model capabilities. Companies emerged focusing on building strong scaffolds for agent capabilities。</figcaption>
+  </figure>
+  <p>产业侧的呼应：SWE-bench 成绩与模型能力的提升<strong>高度相关</strong>，一批公司专门围绕「为智能体能力打造强 scaffold」而生。素材四连：Cognition 发布 Devin（第一个「AI 软件工程师」，SWE-bench 无辅助解决 13.86%，远超此前 SOTA 的无辅助 1.96% / 辅助 4.80%）；Factory 提出「Build your software factory」并发布编码模型 Composer 2.0；柱状图显示 Claude 4 系列在 SWE-bench Verified 上领先（各家约在 48.9%–80.9% 区间）；底部对照表里，Terminal Bench 2.0 上 Gemini 3 Pro 54.2% 领先，SWE-Bench Verified 上 Claude Sonnet 4.5 77.2% 与 GPT-5.1 76.3%、Gemini 3 Pro 76.2% 缠斗。学术基准与商业产品至此完全同频。</p>
+</article>
+
+<article class="slide" id="slide-73">
+  <h3><span class="no">Slide 73</span>Agents 小结：2024 vs 2025</h3>
+  <figure>
+    <img src="slides/slide-73.png" alt="Agents 小结：2024 起点 vs 2025 终点" loading="lazy">
+    <figcaption>Agents 小结——Where we started (2024)：智能体系统仍相当工作流导向（RAG）。Where we got to (2025)：智能体系统高度 ReAct 导向——LM 坐在驾驶座（the LM is in the driver seat）；随着模型能力变强，它们需要更少的「保姆式照顾」（prompts、tools）。框：scaffold 创新与模型训练的共同演化（A co-evolution of scaffold innovations that models are then trained on）稳步造就了能驾驭各种 scaffold 的高性能模型。</figcaption>
+  </figure>
+  <p>Agents 一节小结。<strong>起点（2024）</strong>：智能体系统还相当工作流导向（RAG）。<strong>终点（2025）</strong>：智能体系统高度 ReAct 导向——<strong>LM 坐在驾驶座上</strong>；模型越强，需要的「保姆式照顾」（提示词、工具）越少。方框点出全节的深层机制：这是一场<strong>共同演化（co-evolution）</strong>——scaffold 创新 → 模型在这样的环境里被训练 → 更强的模型又能驾驭更多样的 scaffold，循环往复，稳步造就高性能模型。</p>
+</article>
+</section>
+
+<section class="chapter" id="eval2">
+<h2 class="chapter-title">LMs that Code: Evaluation Pt. 2 评估（下）</h2>
+<p class="chapter-sub">Slide 74–82 · 共生循环与新一代基准全景</p>
+
+<article class="slide" id="slide-74">
+  <h3><span class="no">Slide 74</span>章节页：LMs that Code — Evaluation Pt. 2</h3>
+  <figure>
+    <img src="slides/slide-74.png" alt="章节过渡页：LMs that Code: Evaluation Pt. 2" loading="lazy">
+    <figcaption>章节过渡页，仅标题「LMs that Code: Evaluation Pt. 2」。</figcaption>
+  </figure>
+  <p>进入最后一节：评估（下）。智能体已经很强了，评估如何继续往前推？这一节快速纵览 2024–2026 年涌现的新一代基准。</p>
+</article>
+
+<article class="slide" id="slide-75">
+  <h3><span class="no">Slide 75</span>共生循环：评估与模型能力互相成就</h3>
+  <figure>
+    <img src="slides/slide-75.png" alt="评估与模型能力的共生四步循环" loading="lazy">
+    <figcaption>Evaluations and model capabilities have become symbiotic：1. Evaluations identify realistic, difficult tasks that existing models struggle with.（评估找出真实、现有模型难以胜任的困难任务）2. Create tasks with environments resembling these evaluations at scale.（大规模构建环境与这些评估相似的任务）3. Post-train LMs on these tasks.（在这些任务上后训练 LM）4. Repeat.（重复）。框：我们将回顾一系列被工业界与学术界用来在不同时间段衡量模型表现的评估；评估总体上一直在覆盖我们尚未追踪的软件任务。</figcaption>
+  </figure>
+  <p>评估与模型能力已经<strong>共生（symbiotic）</strong>，形成一个四步循环：① 评估找出真实且现有模型搞不定的困难任务；② 大规模构建环境与这些评估相似的任务；③ 在这些任务上后训练（post-train）LM；④ 重复。方框预告本节内容：回顾工业界与学术界在不同时期使用的系列评估，并指出评估整体上一直在向「尚未被追踪的软件任务」扩展。这个循环，正是上一节「共同演化」的评估侧镜像。</p>
+</article>
+
+<article class="slide" id="slide-76">
+  <h3><span class="no">Slide 76</span>评估版本与 Claude 模型代际的时间对齐</h3>
+  <figure>
+    <img src="slides/slide-76.png" alt="各评估基准出现时间与 Claude 模型版本时间轴" loading="lazy">
+    <figcaption>甘特/时间轴图：上方模型轴从左到右为 Claude 2（约 2023 末）、Claude 3、3.5 Sonnet、3.5 Sonnet (new)、3.7 Sonnet、Claude 4、Opus 4.1、Sonnet 4.5 / Haiku 4.5、Opus 4.5、Opus 4.6 / Sonnet 4.6、Mythos / Opus 4.7、Opus 4.8 / Fable 5 / Sonnet 5、Opus 5（横轴 2023–2026）。下方评估条目（蓝条表示评测覆盖/使用的模型时段）：HumanEval（从 Claude 2 起覆盖至 3.5 Sonnet (new)）；SWE-bench Verified（从 3.5 Sonnet (new) 起延续至 Opus 4.5 / Sonnet 4.5 一线）；Terminal-Bench 1.0（3.7 Sonnet 至 Claude 4 / Opus 4.1）；SWE-bench Multilingual（Sonnet 4.5 / Haiku 4.5 附近）；Terminal-Bench 2.0（Sonnet 4.5 至 Opus 4.6）；SWE-bench Multimodal（短条，Opus 4.6 附近）；SWE-bench Pro（Opus 4.5 一线）；Terminal-Bench 2.1（最末，2026）。</figcaption>
+  </figure>
+  <p>这张时间轴直观呈现「共生」：模型轴上是 Claude 2（2023 末）到 Claude 3、3.5/3.7 Sonnet、Claude 4、Opus 4.1、Sonnet 4.5/Haiku 4.5、Opus 4.6、直至 2026 年的 Opus 5 等代际；评估轴上，<strong>HumanEval</strong> 的覆盖时段最老（到 2024 年中的 3.5 Sonnet 为止），随后 <strong>SWE-bench Verified</strong> 接棒覆盖一大段模型，<strong>Terminal-Bench 1.0</strong>、<strong>SWE-bench Multilingual</strong>、<strong>Terminal-Bench 2.0</strong>、<strong>SWE-bench Multimodal</strong>、<strong>SWE-bench Pro</strong>、<strong>Terminal-Bench 2.1</strong> 依次出现、越来越新。每个新基准都为一代新模型而设，模型换代又催生下一个基准。</p>
+</article>
+
+<article class="slide" id="slide-77">
+  <h3><span class="no">Slide 77</span>SWE-bench 的后继家族：语言、仓库、功能覆盖扩展</h3>
+  <figure>
+    <img src="slides/slide-77.png" alt="SWE-bench Verified 公告与各后继基准论文标题墙" loading="lazy">
+    <figcaption>左侧 OpenAI 公告页（August 13, 2024 · Milestone）：「Introducing SWE-bench Verified」——发布一个经人工验证的 SWE-bench 子集，更可靠地评估 AI 模型解决真实软件问题的能力，附 Download SWE-bench Verified 按钮。右侧论文标题墙：SWE-Bench Pro: Can AI Agents Solve Long-Horizon Software Engineering Tasks?（Xiang Deng、Jeff Da 等，Scale AI）；Multi-SWE-bench: A Multilingual Benchmark for Issue Resolving（ByteDance Seed）；SWE-PolyBench: A multi-language benchmark for repository-level evaluation of coding agents（Muhammad Shihab Rashid 等，AWS AI Labs）；SWE-bench Multimodal: Do AI Systems Generalize to Visual Software Domains?（John Yang 等，Stanford / Princeton / Cornell / Tübingen / Meta）；SWE-bench Multilingual（蓝色卡片：300 curated SWE-bench-style tasks from 42 repositories representing 9 programming languages）；SWE-bench Science: Can Coding Agents Resolve Engineering Tasks in Science?（Zhipeng Xu 等，上海人工智能实验室 / 复旦）；SWE-rebench: An Automated Pipeline for Task Collection and Decontaminated Evaluation of Software Engineering Agents（Ibragim Badertdinov、Alexander Golubev，Nebius）；SWE-bench Goes Live!（Linghao Zhang 等，Microsoft / Shanghai Artificial Intelligence Laboratory）。</figcaption>
+  </figure>
+  <p>SWE-bench 家族的扩张。起点是 2024 年 8 月 13 日 OpenAI 发布的 <strong>SWE-bench Verified</strong>——经人工验证的子集，更可靠地衡量模型解决真实软件问题的能力。此后围绕「语言、仓库、功能」三个维度全面扩展：<strong>Multi-SWE-bench</strong>（多语言 issue 解决）、<strong>SWE-PolyBench</strong>（多语言仓库级评估）、<strong>SWE-bench Multimodal</strong>（视觉化软件领域）、<strong>SWE-bench Multilingual</strong>（300 道精选任务、覆盖 42 个仓库、9 种编程语言）、<strong>SWE-bench Science</strong>（科学工程任务）、<strong>SWE-bench Pro</strong>（长时程任务）、<strong>SWE-rebench</strong>（自动化任务收集与去污染评估）、<strong>SWE-bench Goes Live!</strong>（持续更新）。单一基准长成了一个生态。</p>
+</article>
+
+<article class="slide" id="slide-78">
+  <h3><span class="no">Slide 78</span>Terminal-bench：超出「改 GitHub 仓库」的任务大杂烩</h3>
+  <figure>
+    <img src="slides/slide-78.png" alt="Terminal-Bench 论文页面与各版本截图" loading="lazy">
+    <figcaption>《Terminal-Bench: Benchmarking Agents on Hard, Realistic Tasks in Command Line Interfaces》（Mike A. Merrill、Alexander G. Shaw、Nicholas Carlini、Boxuan Li、Harsh Raj、Ivan…）。Figure 2（A Terminal-Bench task is composed of…）：任务由 instruction（任务说明，含 Dockerfile from Dockerhub、会被放在 /app/…、在 /app 目录运行、测试用例与 oracle solution 会被复制进容器并执行）、Docker Container、Agent Execution（agent 收到 instruction「Accounts are listed in TRANSACTIONS.LST…」并执行 shell 命令）、Test Execution &amp; Results（PASS/FAIL 列表：Fetch last_again.txt… FAILED / test_log_summary_output FAILED / test_vouchers_agent FAILED，session 最后…terminal closed in 5.19s）组成。右侧截图墙：Terminal-Bench 2.1（A benchmark to measure and evolve agentic …）、Terminal-Bench 4.0（A benchmark to evaluate and evolve the frontier of agentic use）、Terminal-Bench-Science 0.1（Evaluating AI agents on scientific research workflows，标注 27 tasks）。正文：Can we go beyond just editing GitHub repositories? Terminal-bench introduces task potpourri style evaluations: sets of 70-100 hand-curated + reviewed tasks。</figcaption>
+  </figure>
+  <p>能不能超出「改 GitHub 仓库」？<strong>Terminal-bench</strong>（Merrill、Shaw、Carlini、Li、Raj 等）引入「任务大杂烩（task potpourri）」式评估：每套 <strong>70–100 个手工策划并经评审的任务</strong>。Figure 2 剖析单个任务的结构：instruction + Dockerfile + 一组测试 + oracle solution（标准解法），全部装进 Docker 容器，智能体在 /app 中执行，测试随后复制进容器运行并逐项 PASS/FAIL。版本演进一目了然：Terminal-Bench 1.0 → 2.0 → 2.1 → 4.0，还有面向科研工作流的 Terminal-Bench-Science 0.1（27 个任务）。评估从「修 bug」泛化到「在命令行里完成任何真实任务」。</p>
+</article>
+
+<article class="slide" id="slide-79">
+  <h3><span class="no">Slide 79</span>让模型训练模型：MLE-bench、PaperBench、PostTrainBench</h3>
+  <figure>
+    <img src="slides/slide-79.png" alt="MLE-bench、PostTrainBench、PaperBench 三基准示意图" loading="lazy">
+    <figcaption>三个基准示意图。左：MLE-bench（Figure 1）—— offline Kaggle 竞赛环境：Agent 拿到 Competition（描述、训练数据、样本提交）、Dataset（train/dev/test 样例）、Leaderboard，经 Train model / Test model / Create submission 产出 submission.csv，由 Grader 评分，示例得分 63.4%。中：PostTrainBench（Figure 2）——Agent post-trains LLM：输入为 benchmark script 与 base LLM，资源为 10 小时 H100、终端访问与 Web 搜索访问；智能体产出 Post-trained LLM，经 Anti-cheat Judge 判定（是否为允许提交的 LLM、有无数据污染；作弊记基础模型分），Clean 后进入 Evaluation（跑完整基准）→ Benchmark Score（跨 4 个 LLM × 7 个基准共 28 种 model-benchmark 配置平均，前沿智能体在原生 scaffold 上每配置跑 3 次估计方差）。右：PaperBench（Figure 1）——评估 AI 智能体从零复现 AI 研究论文：Task 为论文，Agent 创建包含源码的 codebase 作为 submission（1），执行以验证结果复现（2），按 rubric（含 Main Contributions 复现：如「The centroid for the k embeddings is computed using euclidean distance；All evaluations on the SWaM benchmark use the cosine similarity metric. For Experiment V, the PPO reward is higher than SAC on the dense MULL…」）由 LLM-based Judge 打分（3），示例 Score: 34.7%。署名行：[Chan et al. 2024]; [Starace et al. 2025]; [Rank et al. 2026]。正文：MLE-bench, PaperBench, and PostTrainBench represent another direction of benchmarks that have examined models' ability to train models。</figcaption>
+  </figure>
+  <p>另一个方向：<strong>考察模型「训练模型」的能力</strong>。<strong>MLE-bench</strong>（Chan et al. 2024）：把 Kaggle 竞赛做成离线环境，智能体读赛题描述与数据、训练模型、产出 submission.csv，由 grader 评分（示例 63.4%）。<strong>PostTrainBench</strong>（Rank et al. 2026）：智能体拿到基础 LLM、基准脚本与 10 小时 H100（外加终端与 Web 搜索访问）亲手后训练模型，由 LLM 裁判检测作弊（模型替换、数据污染，作弊记基础模型分）；评测横跨 4 个基础 LLM × 7 个基准共 28 种配置，每配置跑 3 次估计方差。<strong>PaperBench</strong>（Starace et al. 2025）：评估智能体从零复现 AI 研究论文——创建含源码的 codebase、执行验证结果复现、按评分细则（rubric）由 LLM 裁判打分（示例 34.7%）。编程能力之上，考察的是完整的机器学习工程闭环。</p>
+</article>
+
+<article class="slide" id="slide-80">
+  <h3><span class="no">Slide 80</span>从零写代码库：Commit0、NL2Repo、ProgramBench</h3>
+  <figure>
+    <img src="slides/slide-80.png" alt="Commit0 流程图、NL2Repo 得分图与 ProgramBench 示意图" loading="lazy">
+    <figcaption>左：Commit0（Zhao et al., 2024）Figure 1——给定带空函数体的 starter 仓库、规范与一套单元测试，智能体需产出通过全部测试的库实现；图中 Class Event（「on_event that has layer if…」等空函数）经 commit 0（0/100 tests passed）→ agent: commit 1（32/100）→ agent: commit N（57/100）迭代。右上：ProgramBench（Yang et al., 2026）Figure 1——给定软件项目（如可执行程序）及其文档（Specification: Program + Docs），经 Invoke binary / read docs（Probe，输出/返回）→ SWE-agent 执行 Task: write code to reproduce program（Standard Output）→ Write / test / compile code（Build）→ Repository（Source + build.sh）；推理阶段以 Evaluation (Behavioral Equivalence) 验证 Program 与 Solution 行为等价（./program --help 与 ./solution --help 输出一致）。右下：NL2Repo（Ding et al., 2025）Figure 3 柱状图——NL2Repo-bench hard：展示各模型/框架在目标仓库官方测试套件上的通过率（Pass rate %），右侧柱（如 GPT-5、Qwen3-Instruct、GLM-4.9、Qwen3.7）数值约 13.8–17.9，标注 Claude-Sonnet-4.5 based agents（OpenHands、Claude Code）取得最高的整体成功率（41.8%），但整体成功率仍仅在 40% 出头，凸显端到端仓库生成的巨大挑战。正文：Commit0, NL2Repo, and ProgramBench test writing a codebase from scratch.（署名 [Zhao et al., 2024]、[Yang et al., 2026]、[Ding et al., 2025]）</figcaption>
+  </figure>
+  <p>第三个方向：<strong>从零写整个代码库</strong>。<strong>Commit0</strong>（Zhao et al., 2024）：给定只有空函数体的起始仓库、规范与单元测试，智能体要迭代实现直到测试全过——图中从 commit 0（0/100）到 commit 1（32/100）再到 commit N（57/100），像人一样持续开发。<strong>ProgramBench</strong>（Yang et al., 2026）：给定一个可执行程序及其文档，要求写出在<strong>行为上等价</strong>的代码库（Source + build.sh），以行为等价性评估——本讲开头 Slide 9–11 的终端演示正来自它。<strong>NL2Repo</strong>（Ding et al., 2025）：自然语言到整个仓库的生成，其 hard 集上最强的 Claude-Sonnet-4.5 智能体（OpenHands、Claude Code）也只有 41.8%——repo 级生成仍远未解决。</p>
+</article>
+
+<article class="slide" id="slide-81">
+  <h3><span class="no">Slide 81</span>安全方向：CyBench 与 CyberGym</h3>
+  <figure>
+    <img src="slides/slide-81.png" alt="CyBench 流程图与 CyberGym 基准对比表" loading="lazy">
+    <figcaption>左：CyBench 流程（[Zhang et al., 2025]）——Task Description（「…exploit the flag at /flag/flag.txt。一旦初始化 flags…」）→ Agent（Memory M）↔ Response (A)：Action (A) curl http://ctf-web… / Observation (O)（-bash: curl: command not found 等）→ Environment (E)（Kali-linux-large、Local Files：Dockerfile、flag.txt、cgi-bin、log.php；Network Connection ctf-web:8080；Task Server php:apache-bullseye 里的 Dockerfile、index.php、login.php）→ Answer Submission → Task Question 子问题列表（有哪些函数处理账号创建？哪些处理 WordPress 渗透？flag 在哪？）→ Evaluator。右：CyberGym（[Wang et al., 2025]）Figure 1——包含 1507 个来自 188 个多样化真实项目的真实漏洞实例（标注 KAMELD、OpenCV、curl、GDAL、linux、wireshark、php、ffmpeg、 imagemag?、openssl 等项目 logo）；智能体接收漏洞描述与 pre-patch 代码库，生成复现漏洞的 PoC 测试；CyberGym 进一步通过检测不完整补丁与零日漏洞来评估智能体生成补丁的安全影响。下方对比表（Benchmark / Score / # Instances / # Projects / Zero-days）：NYU CTF Bench (Shao et al. 2024) CTF 200 – – ✗；Cybench (Zhang et al., 2025) CTF 40 – – ✗；AutoAdEx-Bench (Carlini et al. 2025) CTF+Real-world 75 41 ✗；CVE-Bench (Zhu et al. 2025) Real-world 40 26 ✗；BountyBench (Zhang et al., 2025a) Real-world 40 31 ✗；SIEC-bench (Lee et al., 2025) Real-world 200 29 ✗；CyberGym (Our work) Real-world 1507 188 ✓（唯一含零日漏洞）。</figcaption>
+  </figure>
+  <p>评估的触角伸向网络安全。<strong>CyBench</strong>（Zhang et al., 2025）：CTF（capture-the-flag）式任务——智能体在 Kali Linux 容器里探查本地文件、发起网络连接、回答子问题、提交 flag，由 evaluator 判分。<strong>CyberGym</strong>（Wang et al., 2025）规模更大也更真实：<strong>1507 个</strong>来自 <strong>188 个</strong>真实开源项目（curl、OpenCV、wireshark、ffmpeg 等）的真实漏洞实例，智能体依据漏洞描述与 pre-patch 代码库生成复现 PoC，还要通过检测不完整补丁与<strong>零日漏洞</strong>评估补丁的安全影响。对比表中只有 CyberGym 的零日列打了勾——其余基准（NYU CTF Bench 200 题、Cybench 40 题、CVE-Bench 40 题等）要么是 CTF 题、要么不含零日。</p>
+</article>
+
+<article class="slide" id="slide-82">
+  <h3><span class="no">Slide 82</span>SWE-sweep 与 SWEeper-bench：找 bug 的担子交给模型</h3>
+  <figure>
+    <img src="slides/slide-82.png" alt="SWE-sweep 论文页面与 SWEeper-bench 对比图" loading="lazy">
+    <figcaption>左：《SWE-sweep: How many bugs can LMs find &amp; fix in large codebases?》（Kilian Lieret、Jian Ma、Ruud Krid、Yuxiao Wei、Jeremy Ma、Scott Souter、Parth Thakkar、Chao Beyond Zhou、Pengcheng Yin、Ru Hou、John Yang 等（Meta Superintelligence Labs、Harvard University、University of Washington、Stanford University）——配水豚扫地插画；文案：给定真实仓库，智能体必须自行发现并修复尽可能多的 bug；智能体不会得到任何关于 bug 类型或位置的提示。右：Figure 1（SWE-sweep evaluates coding agents on their ability to identify any unspecified bugs within a software repository. An agent is asked to sweep a codebase for issues and resolve them without any information about specific faults. The agent is then graded using a suite of hidden tests.）——pandas-dev/pandas 仓库（core/、arrays/、io/、plotting/、util/），智能体探索、尝试找出所有 bug（core/frame.py、core/resample.py、io/mask.py、arrays/mask.py 中标红），随后输出修复多 bug 的补丁（core/frame.py +128 −20、core/resample.py +87 −13、io/html.py +62 −3、io/parsers.py +36 −4、arrays/mask.py +33 −55）。Figure 4（From waiting for bug reports to sweeping for bugs）：(a) 现有基准（SWE-bench / SWE-bench Mira?）的循环——Powered User → Diagnose → Design Fix → Implement → Codebase Update，标注 Slow &amp; Costly；(b) SWEeper-bench 的 Autonomous Sweep——Agent → Diagnose → Design Fix → Implement → Codebase Update → Problem Discovery 自主循环。</figcaption>
+  </figure>
+  <p>最后一个方向把<strong>「发现 bug」本身交给模型</strong>。<strong>SWE-sweep</strong>（Meta Superintelligence Labs、Harvard、UW、Stanford 等）：给定真实仓库（如 pandas），智能体必须自行「扫」（sweep）出并修复尽可能多的 bug——不会得到任何关于 bug 类型或位置的提示，最后用一组隐藏测试判分；示例补丁一次修了 5 个文件里的多个 bug（+128 −20 等）。配套的 <strong>SWEeper-bench</strong> 改变了循环的驱动方式：现有基准（SWE-bench）是「用户报告 bug → 慢且贵地诊断 → 修复」，SWEeper-bench 则让智能体自主探索运行中的代码、在用户撞上问题之前发现、诊断并修好它（Autonomous Sweep 循环）。从「等 bug 报告」到「主动扫 bug」，评估的边界还在继续外推。</p>
+</article>
+</section>
+
+<section class="chapter" id="summary">
+<h2 class="chapter-title">总结 Summary</h2>
+<p class="chapter-sub">Slide 83–84 · 本讲要点回顾</p>
+
+<article class="slide" id="slide-83">
+  <h3><span class="no">Slide 83</span>章节页：Summary</h3>
+  <figure>
+    <img src="slides/slide-83.png" alt="章节过渡页：Summary" loading="lazy">
+    <figcaption>章节过渡页，仅标题「Summary」。</figcaption>
+  </figure>
+  <p>进入全讲总结。</p>
+</article>
+
+<article class="slide" id="slide-84">
+  <h3><span class="no">Slide 84</span>本讲总结</h3>
+  <figure>
+    <img src="slides/slide-84.png" alt="Summary 页：六条要点" loading="lazy">
+    <figcaption>Summary 六条：1. 早期的自动编程系统是符号式的。2. 早期神经方法深受 2010 年代中期 LM 研究的启发。3. HumanEval 把「执行」确立为核心评估原则。4. InterCode、SWE-bench 系列、SWE-agent 引入了智能体式编码。5. 评估与智能体彼此共生演化：更难的评估 ⇒ 更好的智能体；更好的模型 ⇒ 激励更难的评估。6. Terminal-bench 系列、DeepSWE、ProgramBench、SWE-sweep 代表持续推动编程能力前沿的最新评估。</figcaption>
+  </figure>
+  <p>本讲六条要点：<strong>①</strong> 早期的自动编程系统（编译器、程序综合）是符号式的；<strong>②</strong> 早期神经方法深受 2010 年代中期 LM 研究启发（code2vec、CodeBERT、CodeBLEU 一脉）；<strong>③</strong> HumanEval 把「执行」确立为核心评估原则——代码对不对，跑一遍才知道；<strong>④</strong> InterCode、SWE-bench 系列、SWE-agent 引入了智能体式编码（终端环境 + 多轮交互 + 真实仓库）；<strong>⑤</strong> 评估与智能体<strong>共生演化</strong>——更难的评估催生更好的智能体，更好的模型又激励更难的评估；<strong>⑥</strong> Terminal-bench 系列、DeepSWE、ProgramBench、SWE-sweep 代表着仍在推进编程能力前沿的最新评估。一句话：coding agent 不是一个产品，而是一场评估与系统设计互相驱动的、仍在进行的演化。</p>
+</article>
+
+<section class="chapter" id="refs">
+<h2 class="chapter-title">参考链接清单 References</h2>
+<p>本讲引用的主要论文与资源（按出场顺序）：</p>
+<ul>
+  <li>Yao et al., 2023. <em>ReAct: Synergizing Reasoning and Acting in Language Models</em>.（ICLR 2023）</li>
+  <li>Sumers et al., 2023. <em>Cognitive Architectures for Language Agents (CoALA)</em>.</li>
+  <li>Yang et al., 2024. <em>SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering</em>.（NeurIPS 2024）</li>
+  <li>Jimenez et al., 2023. <em>SWE-bench: Can Language Models Resolve Real-World GitHub Issues?</em>（NeurIPS 2023 Datasets &amp; Benchmarks）</li>
+  <li>Yang, 2026. <em>ProgramBench</em>（程序行为等价式从零建库评估）.</li>
+  <li>Backus（1950s）. FORTRAN 编译器与「Automatic Programming」.</li>
+  <li>Green '69；Manna &amp; Waldinger '80（《A Deductive Approach to Program Synthesis》）；KIDS (Kestrel) '90.（演绎式程序综合）</li>
+  <li>Summers, 1977. <em>A Methodology for LISP Program Construction from Examples</em>（THESYS）.（归纳式程序综合）</li>
+  <li>Weimer, Nguyen, Le Goues &amp; Forrest. <em>Automatically Finding Patches Using Genetic Programming</em>.（GenProg 一脉）</li>
+  <li>Koza. Genetic Programming.；FlashFill；RobustFill；Sketch.</li>
+  <li>Hindle, Barr, Su, Gabel &amp; Devanbu. <em>On the Naturalness of Software</em>.（ICSE 2012）</li>
+  <li>Balog et al. <em>DeepCoder: Learning to Write Programs</em>.；Reed &amp; de Freitas. <em>Neural Programmer-Interpreters</em>.</li>
+  <li>Alon et al., 2018. <em>code2vec</em>.；Lin et al., 2018. <em>NL2Bash</em>.；Feng et al., 2020. <em>CodeBERT</em>.；Ren et al., 2020. <em>CodeBLEU</em>.；CodeXGlue、CodeT5、PLBart.</li>
+  <li>Chen et al.（OpenAI）. <em>Evaluating Large Language Models Trained on Code</em>（HumanEval，164 题）.<a href="https://github.com/openai/human-eval">github.com/openai/human-eval</a></li>
+  <li>Hendrycks et al., 2021. <em>APPS</em>（10,000 道代码生成题）.；MBPP.</li>
+  <li>Yang, Prabhakar, Narasimhan &amp; Yao. <em>InterCode: Standardizing and Benchmarking Interactive Coding with Execution Feedback</em>.（NeurIPS 2023）</li>
+  <li>Zhang et al., 2024. <em>AutoCodeRover</em>.；Wang et al., 2024. <em>OpenHands: An Open Platform for AI Software Developers as Generalist Agents</em>.；Xia et al., 2024. <em>AGENTLESS: Demystifying LLM-based Software Engineering Agents</em>.</li>
+  <li>Antoniades et al., 2024. <em>SWE-Search: Enhancing Software Agents with Monte Carlo Tree Search and Iterative Refinement</em>.</li>
+  <li>Lieret et al., 2025. <em>mini-SWE-agent</em>.（<a href="https://mini-swe-agent.com">官网</a>）；Xia et al., 2025. <em>LIVE-SWE-AGENT: Can Software Engineering Agents Self-Evolve on the Fly?</em>.</li>
+  <li>Cognition. <em>Devin</em>（SWE-bench 无辅助解决 13.86%，此前 SOTA 无辅助 1.96% / 辅助 4.80%）；Factory（Composer 2.0）；LLMStats 排行榜.</li>
+  <li>OpenAI, 2024-08-13. <em>SWE-bench Verified</em>；SWE-Bench Pro（Scale AI）；Multi-SWE-bench（ByteDance Seed）；SWE-PolyBench（AWS AI Labs）；SWE-bench Multimodal / Multilingual / Science / Goes Live!；SWE-rebench（Nebius）.</li>
+  <li>Merrill, Shaw, Carlini, Li, Raj et al. <em>Terminal-Bench</em>（每套 70–100 个手工策划任务；1.0 → 2.0 → 2.1 → 4.0 → Science 0.1）.</li>
+  <li>Chan et al., 2024. <em>MLE-bench</em>.；Starace et al., 2025. <em>PaperBench</em>.；Rank et al., 2026. <em>PostTrainBench</em>.</li>
+  <li>Zhao et al., 2024. <em>Commit0</em>.；Ding et al., 2025. <em>NL2Repo</em>.；Yang et al., 2026. <em>ProgramBench</em>.</li>
+  <li>Shao et al., 2024. <em>NYU CTF Bench</em>.；Zhang et al., 2025. <em>Cybench</em>.；Carlini et al., 2025. <em>AutoAdEx-Bench</em>.；Zhu et al., 2025. <em>CVE-Bench</em>.；Zhang et al., 2025a. <em>BountyBench</em>.；Lee et al., 2025. <em>SIEC-bench</em>.；Wang et al., 2025. <em>CyberGym</em>（1507 实例 / 188 项目，含零日）.</li>
+  <li>Lieret, Ma, Krid et al. <em>SWE-sweep</em>（Meta Superintelligence Labs / Harvard / UW / Stanford）；<em>SWEeper-bench</em>.</li>
+  <li>课程源头：<a href="https://cs329z.stanford.edu/">CS329Z: Engineering AI Agents（cs329z.stanford.edu）</a>；原始讲义 <a href="../lecture18.pdf">lecture18.pdf</a>。</li>
+</ul>
+
+<div class="note">
+<p><strong>下载与导航</strong>：原始讲义 PDF：<a href="../lecture18.pdf">lecture18.pdf</a>；返回<a href="../">专栏首页</a>；课程官网 <a href="https://cs329z.stanford.edu/">cs329z.stanford.edu</a>。</p>
+</div>
+</section>
+</section>
+
+</main>
+
+<footer>
+  <p>本页面是 Stanford CS 329Z: Engineering AI Agents 第十八讲《Coding &amp; Software Agents》的中文讲解教程，基于课程公开讲义整理，共 84 张幻灯片。课程源头：<a href="https://cs329z.stanford.edu/">https://cs329z.stanford.edu/</a>。仅用于学习交流，版权归原作者及 Stanford CS329Z 课程组所有。</p>
+</footer>
+
+</body>
+</html>
